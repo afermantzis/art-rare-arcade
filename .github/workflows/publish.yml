@@ -32,3 +32,16 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+  keepalive:  # GitHub stops the daily schedule after 60 days with no commits, so make one when the last is 30 days old
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # only this job can write to the repo
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ -f keepalive.txt ] && [ "$age" -lt 30 ]; then echo "Last commit $age days ago, nothing to do"; exit 0; fi
+          date -u +%F > keepalive.txt
+          git add keepalive.txt
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Keep the daily schedule on"
+          git push
