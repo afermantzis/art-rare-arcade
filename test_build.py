@@ -38,7 +38,12 @@ class Build(unittest.TestCase):
         page = self.run_build()
         self.assertIn('"p":3.0', page)
         self.assertNotIn("Jumbo", page)
-        self.assertIn('"n":"Iono","no":"","r":"SAR"', page)
+        self.assertIn('"n":"Iono","d":0,"no":"","r":"SAR"', page)
+
+    def test_dex_numbers(self):
+        for name, number in (("Hop's Wooloo - 112/100", 831), ("Porygon-Z - 077/066", 474), ("Mewtwo ex - 1/1", 150),
+                             ("Mr. Mime - 1/1", 122), ("Farfetch'd", 83), ("Flabébé", 669), ("Iono - 350/190", 0)):
+            self.assertEqual(build.dex(name), number, name)
 
     def test_bad_data_stops(self):
         for kw in ({"rate": 0}, {"sets": 37}, {"prices": False}, {"bad_id": True}):

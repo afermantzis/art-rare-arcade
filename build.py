@@ -1,7 +1,7 @@
 """Builds pokemon-tracker.html: Japanese Art Rare and Special Art Rare cards.
 Data: tcgcsv.com (TCGplayer Japan). Prices: USD market price converted to AUD.
 Run again any time for fresh prices; ticks are kept in the browser."""
-import argparse, datetime, json, os, pathlib, sys, time, urllib.request
+import argparse, datetime, json, os, pathlib, re, sys, time, unicodedata, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
 BASE = os.environ.get("TCG_BASE", "https://tcgcsv.com/tcgplayer/85")  # 85 = Pokemon Japan
@@ -10,6 +10,21 @@ RARITY = {"art rare": "AR", "illustration rare": "AR", "ar": "AR",
           "special art rare": "SAR", "special illustration rare": "SAR", "sar": "SAR"}
 RARITY_FIX = {567749: "SAR"}  # Iono 350/190 (SV4a): the source has no rarity for it
 MIN_SETS, MIN_CARDS = 38, 850  # counts on 2026-12-25; they only grow, so fewer means missing data
+
+
+def words(name):
+    plain = unicodedata.normalize("NFKD", name.replace("-", " ")).lower()
+    return " " + " ".join(re.sub(r"[^a-z0-9♀♂ ]", "", plain).split()) + " "
+
+
+DEX = (HERE / "dex.txt").read_text(encoding="utf-8").split("\n")[:-1]  # line number = National Dex number
+DEX_WORDS = {words(n): i for i, n in enumerate(DEX, 1)}
+
+
+def dex(card):
+    """National Dex number, or 0 for a trainer card. The longest name wins, so Porygon-Z is not Porygon."""
+    card = words(card.split(" - ")[0])
+    return DEX_WORDS.get(max((n for n in DEX_WORDS if n in card), key=len, default=""), 0)
 
 
 def get(url):
@@ -69,6 +84,7 @@ def report(sets, cards, seen, failed, rate):
 
     note("Totals", f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
          f"{sum(c['p'] is None for c in cards)} no price, {sum(c['ask'] for c in cards)} asking price, rate {rate}, {len(failed)} failed")
+    note("Cards with no Pokemon (trainers)", ", ".join(sorted({c["n"].split(" - ")[0] for c in cards if not c["d"]})))
     note("Rarities", ", ".join(sorted(seen)))
     note("Sets", "; ".join(f"{s['name']} {len(s['cards'])}{'' if s['pack'] else ' NOPACK'}" for s in sets))
     top = sorted((c for c in cards if c["p"]), key=lambda c: -c["p"])[:5]
@@ -100,7 +116,7 @@ def main():
                     seen.add(ext["Rarity"])
                 rarity = RARITY_FIX.get(p["productId"]) or RARITY.get(ext.get("Rarity", "").strip().lower())
                 if rarity and "(jumbo)" not in p["name"].lower():
-                    cards.append({"id": int(p["productId"]), "n": p["name"], "no": ext.get("Number", ""),
+                    cards.append({"id": int(p["productId"]), "n": p["name"], "d": dex(p["name"]), "no": ext.get("Number", ""),
                                   "r": rarity, "img": p.get("imageUrl") or "", "url": p.get("url") or ""})
             if cards:
                 rows = {}
@@ -121,7 +137,7 @@ def main():
     cards = [c for s in sets for c in s["cards"]]
     check(cards, sets, rate)
     sets.sort(key=lambda s: s["date"], reverse=True)
-    data = {"built": datetime.date.today().isoformat(), "rate": rate, "sets": sets}
+    data = {"built": datetime.date.today().isoformat(), "rate": rate, "dex": DEX, "sets": sets}
     blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
     html = (HERE / "template.html").read_text(encoding="utf-8").replace("/*DATA*/null", blob)
     out = HERE / "pokemon-tracker.html"
