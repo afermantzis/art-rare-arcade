@@ -3,12 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Poké TCG Tracker</title>
+<title>Poké TCG Tracker: Illustrator</title>
 <meta name="theme-color" content="#fbfbf9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat+Brush&text=Ilustrao&display=swap" rel="stylesheet">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("ptt-theme")==="dark"?"dark":"light"}catch{}</script>
 <style>
 :root{--bg:#fbfbf9;--page:#fbfbf9;--fg:#17181a;--mut:#6d7076;--accent:#e3350d;--soft:#efefec;--line:#e8e8e4;--btn:#17181a;--btnfg:#fff;--bar:#fbfbf9f2;--font:Outfit,system-ui,sans-serif;--meter:#e3350d;color-scheme:light}
@@ -18,7 +19,15 @@ html{background:var(--bg)}
 body{margin:0;min-height:100vh;padding-bottom:78px;background:var(--page) fixed;color:var(--fg);font:400 15px/1.4 var(--font)}
 header,main{max-width:720px;margin:auto;padding:12px 10px 4px}
 main{padding:4px 8px}
-h1{font-size:clamp(23px,6.6vw,34px);font-weight:800;letter-spacing:-.02em;margin:0;line-height:1.15}
+/* banner: a landscape half painted, half pencil, like owned and missing cards */
+.banner{--paper:#fff;--pencil:#c9c8c2;--sky:#bfe6f2;--sun:#ffd23f;--peak:#e3350d;--hill:#1f9bb0;--near:#14506b;position:relative;height:124px;border-radius:14px;overflow:hidden;background:var(--paper);box-shadow:inset 0 0 0 1px var(--line)}
+[data-theme=dark] .banner{--paper:#191438;--pencil:#453b7d;--sky:#3a2280;--sun:#ffe68a;--peak:#ff9ad5;--hill:#6a4fd0;--near:#0b5d77}
+.banner svg{display:block;width:100%;height:100%}
+.sketch{--sky:none;--sun:none;--peak:var(--paper);--hill:var(--paper);--near:var(--paper);stroke:var(--pencil);stroke-width:1.2}
+.paint{animation:paint 1s cubic-bezier(.3,.7,.3,1)}
+@keyframes paint{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+h1{position:absolute;left:158px;top:50%;transform:translateY(-50%);margin:0;font:400 clamp(34px,24vw - 41px,58px)/.95 "Caveat Brush",var(--font)}
+h1 small{display:block;font:700 clamp(15px,4.4vw,19px)/1.2 var(--font);white-space:nowrap}
 h2{font-size:18px;font-weight:600;margin:8px 2px 10px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #mode{display:flex;align-items:center;gap:6px;background:var(--soft);padding:5px 10px 5px 6px;font-size:13px}
@@ -94,7 +103,7 @@ dialog a{color:var(--accent)}
 .num{position:absolute;top:-1px;right:-1px;padding:1px 6px;border-radius:9px;background:var(--accent);color:#fff;font:800 11px/16px system-ui}
 [data-theme=dark] .num{color:#0d0a22}
 /* dark mode: holo foil */
-[data-theme=dark] h1{background:linear-gradient(90deg,#7ef9ff,#c4a1ff,#ff9ad5,#ffe68a);-webkit-background-clip:text;background-clip:text;color:transparent}
+[data-theme=dark] h1{padding-right:4px;background:linear-gradient(90deg,#7ef9ff,#c4a1ff,#ff9ad5,#ffe68a);-webkit-background-clip:text;background-clip:text;color:transparent}
 [data-theme=dark] .worth b{color:#7ef9ff;text-shadow:0 0 14px #7ef9ff66}
 [data-theme=dark] .pack,[data-theme=dark] .card{background:linear-gradient(#191438,#191438) padding-box,linear-gradient(135deg,#7ef9ff88,#c4a1ff44,#ff9ad588) border-box;padding:3px}
 [data-theme=dark] .pack.complete{background:linear-gradient(135deg,#1f4b5c,#3d2463) padding-box,linear-gradient(135deg,#7ef9ff,#c4a1ff,#ff9ad5,#ffe68a) border-box;box-shadow:0 0 14px #c4a1ff88}
@@ -110,8 +119,19 @@ dialog a{color:var(--accent)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <header>
-  <div class="top"><h1>Poké TCG Tracker</h1><button id="mode" data-do="mode" role="switch" aria-checked="false" aria-label="Dark mode"><i></i>Dark</button></div>
-  <div class="worth">My collection value<b id="worth">A$0.00</b></div>
+  <div class="banner">
+    <svg viewBox="0 0 720 124" preserveAspectRatio="xMinYMid slice" aria-hidden="true">
+      <defs>
+        <g id="scene"><rect width="720" height="124" fill="var(--sky)" stroke="none"/><circle cx="116" cy="34" r="16" fill="var(--sun)"/><path d="M0 74 30 46 56 68 88 40 134 78 186 44 232 78 292 50 352 82 430 38 500 78 580 46 650 80 720 54V130H-4Z" fill="var(--peak)"/><path d="M-4 92C60 68 120 84 180 90S300 70 380 90 560 72 724 92V130H-4Z" fill="var(--hill)"/><path d="M-4 110C70 92 140 104 210 110S420 94 724 108V130H-4Z" fill="var(--near)"/></g>
+        <mask id="strokes"><path d="M-20 6H132M-20 20H146M-20 34H126M-20 48H150M-20 62H134M-20 76H144M-20 90H122M-20 104H140M-20 118H128" stroke="#fff" stroke-width="16" stroke-linecap="round"/></mask>
+      </defs>
+      <use href="#scene" class="sketch"/>
+      <g class="paint"><use href="#scene" mask="url(#strokes)"/></g>
+      <g transform="translate(-10 -9) scale(.28)"><linearGradient id="holo" x2="1" y2="1"><stop stop-color="#7ef9ff"/><stop offset=".5" stop-color="#c4a1ff"/><stop offset="1" stop-color="#ff9ad5"/></linearGradient><g transform="rotate(-8 256 256)"><rect x="140" y="109" width="232" height="310" rx="40" fill="#4a2484"/><rect x="140" y="95" width="232" height="310" rx="40" fill="#fff"/><rect x="155" y="110" width="202" height="280" rx="26" fill="url(#holo)"/></g><g transform="translate(256 256) rotate(35)" stroke="#0d0a22" stroke-width="13" stroke-linejoin="round"><path d="M-12-122Q0-140 12-122L18 6H-18Z" fill="#fff"/><path d="M-21 6H21V34H-21Z" fill="#ffe68a"/><path d="M-22 34H22C28 66 10 86 0 122-10 86-28 66-22 34Z" fill="#e3350d"/></g></g>
+    </svg>
+    <h1><small>Poké TCG Tracker:</small> Illustrator</h1>
+  </div>
+  <div class="top"><div class="worth">My collection value<b id="worth">A$0.00</b></div><button id="mode" data-do="mode" role="switch" aria-checked="false" aria-label="Dark mode"><i></i>Dark</button></div>
   <div id="stats"></div>
   <div class="bar"><button data-do="export">Save backup</button><button data-do="import">Load backup</button><input type="file" id="file" hidden></div>
 </header>

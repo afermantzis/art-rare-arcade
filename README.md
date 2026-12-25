@@ -1,4 +1,4 @@
-# Poké TCG Tracker
+# Poké TCG Tracker: Illustrator
 
 A tracker for Japanese Art Rare and Special Art Rare cards, plus illustration-style promos. Ticks stay in each viewer's own browser.
 
