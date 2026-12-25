@@ -23,36 +23,46 @@ button,.btn{cursor:pointer}
 button:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 :focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 .on{background:var(--sun)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:18px}
 .pack,.card{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink);padding:8px}
 .pack{display:block;text-decoration:none;text-align:center;transition:transform .15s}
 .pack:hover,.pack:focus-visible{transform:translateY(-6px) rotate(-2deg)}
 .pack img,.noart{width:100%;height:220px;object-fit:contain;display:block}
-.noart{display:grid;place-items:center;background:var(--coral);color:#fff;border-radius:8px;font:28px "Lilita One",system-ui;padding:8px;text-align:center}
+.noart{display:grid;place-items:center;background:var(--coral);color:#fff;border-radius:8px;font:22px "Lilita One",system-ui;padding:8px;text-align:center;overflow:hidden;overflow-wrap:anywhere}
 .meter{height:12px;border:2px solid var(--ink);border-radius:9px;overflow:hidden;margin:6px 0}
 .meter i{display:block;height:100%;background:var(--mint)}
 .art{position:relative;aspect-ratio:63/88;background:#d9d9ea;border-radius:8px;overflow:hidden;cursor:zoom-in}
 .art img{width:100%;height:100%;object-fit:contain;position:relative}
 .art span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px}
+.card{content-visibility:auto;contain-intrinsic-size:auto 360px;overflow-wrap:anywhere}  /* skip layout of off-screen cards */
 .miss .art{filter:grayscale(1);opacity:.5}
 .card h3{font-size:13px;margin:6px 0 2px;line-height:1.25}
 .tag{display:inline-block;padding:0 7px;border-radius:6px;background:var(--mint);font-weight:800;font-size:12px}
 .SAR{background:var(--sun)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:6px}
-.row button{padding:3px 8px;white-space:nowrap;box-shadow:0 3px 0 var(--ink)}
+.row button{padding:3px 5px;font-size:12px;white-space:nowrap;box-shadow:0 3px 0 var(--ink)}
 small{font-weight:600}
+.worth{display:inline-block;margin:12px 0 6px;padding:6px 16px;background:var(--sun);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink)}
+.worth b{display:block;font:400 clamp(30px,9vw,44px)/1.1 "Lilita One",Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.pack{position:relative}
+.done{position:absolute;top:-10px;right:-10px;width:38px;height:38px;border-radius:50%;background:var(--mint);border:3px solid var(--ink);font:800 22px/32px Nunito,system-ui;z-index:1}
+.pack.complete{background:var(--sun)}
+.spark,.toast{position:fixed;pointer-events:none;z-index:9}
+.spark{font-size:22px;-webkit-text-stroke:1px var(--ink)}
+.toast{left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:90vw;background:var(--mint);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink);padding:12px 18px;font:400 22px "Lilita One",Nunito,system-ui,sans-serif;text-align:center}
 dialog{border:4px solid var(--ink);border-radius:16px;padding:10px;max-width:92vw;text-align:center}
 dialog img{max-width:80vw;max-height:74vh;display:block;margin:0 auto 10px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <header>
   <h1>Art Rare Arcade</h1>
+  <div class="worth">My collection value<b id="worth">A$0.00</b></div>
   <div id="stats"></div>
   <nav>
     <a class="btn" href="#sets">Booster sets</a><a class="btn" href="#all">All cards</a>
     <a class="btn" href="#wish">Wishlist</a><a class="btn" href="#track">Tracked</a>
     <button data-do="export">Save backup</button><button data-do="import">Load backup</button>
-    <input type="file" id="file" accept=".json" hidden>
+    <input type="file" id="file" hidden>
   </nav>
 </header>
 <main></main>
@@ -65,20 +75,83 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const https = u => /^https:\/\//.test(u) ? esc(u) : "";
 const big = u => u.replace("_200w.", "_400w.");
 const aud = n => n == null ? "No price" : "A$" + n.toFixed(2);
-const cards = DATA.sets.flatMap(s => s.cards.map(c => Object.assign(c, {set: s})));
+const inOrder = new Intl.Collator(undefined, {numeric: true}).compare;
+const cards = DATA.sets.flatMap(s => s.cards.sort((a, b) => inOrder(a.no, b.no)).map(c => Object.assign(c, {set: s})));
 const byId = new Map(cards.map(c => [c.id, c]));
 
 const clean = o => ({own: {...(o && o.own)}, wish: {...(o && o.wish)}, track: {...(o && o.track)}});
-let me = clean();
-try { me = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
+const load = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return clean(); } };
+let me = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { alert("This browser will not save. Use Save backup."); } };
 const qty = c => Math.max(0, parseInt(me.own[c.id]) || 0);
 const total = (list, f) => list.reduce((t, c) => t + f(c), 0);
 const filters = {q: "", rarity: "", show: "", sort: "no", max: ""};
 
+const value = list => total(list, c => (c.p || 0) * qty(c));  // every copy counts
+const complete = set => set.cards.every(qty);
+
+// Flair. Everything here is skipped when the phone asks for reduced motion.
+const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const animate = (el, frames, opts) => motion && el ? el.animate(frames, opts) : null;
+const pop = el => animate(el, [{transform: "scale(1)"}, {transform: "scale(1.12) rotate(2deg)"}, {transform: "scale(1)"}], 380);
+
+function enter() {
+  [...document.querySelectorAll("main h2, main .pack, main .card")].slice(0, 16).forEach((el, i) =>
+    animate(el, [{opacity: 0, transform: "translateY(28px) scale(.92)"}, {opacity: 1, transform: "none"}],
+      {duration: 380, delay: i * 35, easing: "cubic-bezier(.2,.9,.3,1.3)", fill: "backwards"}));
+}
+
+function burst(x, y, n, reach) {
+  if (!motion) return;
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement("span"), a = 2 * Math.PI * i / n, d = reach * (.5 + Math.random());
+    s.className = "spark";
+    s.setAttribute("aria-hidden", "true");
+    s.textContent = i % 2 ? "★" : "✦";
+    Object.assign(s.style, {left: x + "px", top: y + "px", color: ["#ffd23f", "#ff5470", "#2ee6a8", "#fff"][i % 4]});
+    document.body.append(s);
+    s.animate([{transform: "translate(0,0) scale(.4)", opacity: 1}, {transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(300deg) scale(1.2)`, opacity: 0}],
+      {duration: 800, easing: "cubic-bezier(.1,.7,.4,1)"}).onfinish = () => s.remove();
+  }
+}
+
+function collected(el) {
+  const art = el.querySelector(".art"), r = art.getBoundingClientRect();
+  pop(el);
+  animate(art, [{filter: "grayscale(1)"}, {filter: "grayscale(0) brightness(1.8)", offset: .5}, {filter: "none"}], 700);
+  burst(r.left + r.width / 2, r.top + r.height / 2, 14, 90);
+}
+
+function cheer(set) {
+  document.querySelector(".toast")?.remove();
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.setAttribute("role", "status");
+  t.textContent = `✓ Set complete: ${set.name}`;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
+  burst(innerWidth / 2, innerHeight / 2, 60, 260);
+}
+
+let worthShown = 0, worthFrame = 0;
+function countTo(to) {
+  cancelAnimationFrame(worthFrame);
+  const from = worthShown, start = performance.now(), el = $("#worth");
+  const step = now => {
+    const k = motion ? Math.min(1, Math.max(0, (now - start) / 600)) : 1;
+    worthShown = from + (to - from) * k;
+    el.textContent = aud(worthShown);
+    if (k < 1) worthFrame = requestAnimationFrame(step);
+  };
+  step(start);
+}
+
 function stats() {
-  const have = cards.filter(qty);
-  $("#stats").textContent = `${have.length} of ${cards.length} cards collected. Collection worth about ${aud(total(have, c => (c.p || 0) * qty(c)))}. Prices from ${DATA.built}.`;
+  const have = cards.filter(qty), done = DATA.sets.filter(complete).length;
+  countTo(value(have));
+  $("#stats").textContent = `${have.length} of ${cards.length} cards collected, ${done} of ${DATA.sets.length} sets complete. Prices from ${DATA.built}.`;
+  const set = view()?.set;
+  if (set && $("#mine")) $("#mine").textContent = `${complete(set) ? "✓ Complete. " : ""}You own ${set.cards.filter(qty).length} of ${set.cards.length}, worth ${aud(value(set.cards))}.`;
 }
 
 // Picture with a fallback: large size, then the original, then the name underneath.
@@ -106,19 +179,19 @@ function tile(c) {
 function view() {
   const [page, id] = location.hash.slice(1).split("/");
   const set = DATA.sets.find(s => String(s.id) === id);
-  if (set) return {title: set.name, list: set.cards};
+  if (set) return {title: set.name, list: set.cards, set};
   if (page === "all") return {title: "All cards", list: cards};
   if (page === "wish") return {title: "Wishlist", list: cards.filter(c => me.wish[c.id])};
   if (page === "track") return {title: "Tracked cards", list: cards.filter(c => c.id in me.track)};
 }
 
 function shown(list) {
-  const f = filters, q = f.q.toLowerCase();
+  const f = filters, q = f.q.trim().toLowerCase();
   const test = {"": () => true, have: qty, missing: c => !qty(c), dupes: c => qty(c) > 1};
-  const by = {no: null, up: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9), down: (a, b) => (b.p ?? -1) - (a.p ?? -1), name: (a, b) => a.n.localeCompare(b.n)};
+  const by = {up: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9), down: (a, b) => (b.p ?? -1) - (a.p ?? -1), name: (a, b) => inOrder(a.n, b.n)};
   const out = list.filter(c => (!q || `${c.n} ${c.no} ${c.set.name} ${c.set.code}`.toLowerCase().includes(q))
     && (!f.rarity || c.r === f.rarity) && test[f.show](c) && (f.max === "" || (c.p != null && c.p <= +f.max)));
-  return by[f.sort] ? out.sort(by[f.sort]) : out.sort((a, b) => DATA.sets.indexOf(a.set) - DATA.sets.indexOf(b.set) || a.no.localeCompare(b.no, undefined, {numeric: true}));
+  return by[f.sort] ? out.sort(by[f.sort]) : out;  // cards are already in set order
 }
 
 const opts = (key, list) => `<select data-f="${key}" aria-label="${key}">${list.map(([v, l]) => `<option value="${v}" ${filters[key] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
@@ -130,18 +203,17 @@ function grid() {
 }
 
 function render() {
-  stats();
   const v = view();
   if (!v) {
     $("main").innerHTML = `<h2>Pick a set</h2><div class="grid">${DATA.sets.map(s => {
       const have = s.cards.filter(qty).length;
-      return `<a class="pack" href="#set/${s.id}">${https(s.pack || "") ? img(s.pack, s.name + " booster") : `<div class="noart">${esc(s.name)}</div>`}
+      return `<a class="pack ${complete(s) ? "complete" : ""}" href="#set/${s.id}">${complete(s) ? `<span class="done" role="img" aria-label="Complete">✓</span>` : ""}${https(s.pack || "") ? img(s.pack, s.name + " booster") : `<div class="noart">${esc(s.name)}</div>`}
         <b>${esc(s.name)}</b><br><small>${esc(s.code)} ${s.date.slice(0, 4)}</small>
         <div class="meter"><i style="width:${100 * have / s.cards.length}%"></i></div><small>${have} of ${s.cards.length}</small></a>`;
     }).join("")}</div>`;
-    return;
+    return stats();
   }
-  $("main").innerHTML = `<h2>${esc(v.title)}</h2>
+  $("main").innerHTML = `<h2>${esc(v.title)}</h2>${v.set ? `<p id="mine"></p>` : ""}
     <div class="bar">
       <input data-f="q" type="search" placeholder="Name, number or set" aria-label="Search" value="${esc(filters.q)}">
       ${opts("rarity", [["", "AR and SAR"], ["AR", "AR only"], ["SAR", "SAR only"]])}
@@ -156,17 +228,18 @@ function render() {
     <p id="count"></p><div class="grid" id="grid"></div>
     <p><small>TCGplayer Japan market price, converted at ${DATA.rate} AUD per USD. * means no recent sale, so the middle asking price.</small></p>`;
   grid();
+  stats();
 }
 
 function wishText() {
-  const list = cards.filter(c => me.wish[c.id] && !qty(c));
+  const list = cards.filter(c => me.wish[c.id]);
   return `Wishlist (${list.length} cards, about ${aud(total(list, c => c.p || 0))})\n` +
     list.map(c => `${c.n} [${c.r}] ${c.set.name} ${c.no} - ${aud(c.p)}`).join("\n");
 }
 
 function download(name, text) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], {type: "text/plain"}));
+  a.href = URL.createObjectURL(new Blob([text], {type: name.endsWith(".json") ? "application/json" : "text/plain"}));
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -179,19 +252,27 @@ document.addEventListener("click", e => {
   if (act === "export") return download("pokemon-backup.json", JSON.stringify(me));
   if (act === "import") return $("#file").click();
   if (act === "list") return download("wishlist.txt", wishText());
-  if (act === "copy") return navigator.clipboard.writeText(wishText()).then(() => el.textContent = "Copied", () => download("wishlist.txt", wishText()));
+  if (act === "copy") return new Promise(ok => ok(navigator.clipboard.writeText(wishText()))).then(() => el.textContent = "Copied", () => download("wishlist.txt", wishText()));
   if (act === "zoom") {
     $("dialog div").innerHTML = `${img(c.img.replace("_200w.", "_in_1000x1000."), c.n)}<p>${esc(c.n)}${https(c.url) ? ` <a href="${https(c.url)}" target="_blank" rel="noopener">See on TCGplayer</a>` : ""}</p>`;
     const i = $("dialog img"); if (i) i.dataset.altSrc = c.img;
-    return $("dialog").showModal();
+    $("dialog").showModal();
+    return animate($("dialog"), [{opacity: 0, transform: "scale(.7)"}, {opacity: 1, transform: "none"}], {duration: 260, easing: "cubic-bezier(.2,.9,.3,1.3)"});
   }
   if (act === "wishall") { shown(view().list).filter(x => !qty(x)).forEach(x => me.wish[x.id] = 1); save(); return render(); }
+  const isNew = act === "more" && !qty(c);
   if (act === "more") { me.own[c.id] = qty(c) + 1; delete me.wish[c.id]; }
   if (act === "less") { me.own[c.id] = qty(c) - 1; if (me.own[c.id] < 1) delete me.own[c.id]; }
   if (act === "wish") me.wish[c.id] ? delete me.wish[c.id] : me.wish[c.id] = 1;
   if (act === "track") c.id in me.track ? delete me.track[c.id] : me.track[c.id] = c.p;
   save(); stats();
-  el.closest("[data-id]").outerHTML = tile(c);  // redraw one card, keep scroll position
+  const old = el.closest("[data-id]");
+  old.insertAdjacentHTML("afterend", tile(c));  // redraw one card, keep scroll position
+  const fresh = old.nextElementSibling;
+  old.remove();
+  if (isNew) collected(fresh);
+  else pop(fresh.querySelector(`[data-do="${act}"]`) || fresh);
+  if (isNew && complete(c.set)) cheer(c.set);
 });
 
 document.addEventListener("input", e => {
@@ -202,12 +283,14 @@ document.addEventListener("input", e => {
 $("#file").addEventListener("change", async e => {
   try {
     const o = JSON.parse(await e.target.files[0].text());
-    if (!o || typeof o.own !== "object") throw 0;
+    if (String(o.own) !== "[object Object]") throw 0;
     me = clean(o); save(); render();
   } catch { alert("That file is not a backup from this page."); }
   e.target.value = "";
 });
 
-addEventListener("hashchange", () => { filters.q = ""; render(); scrollTo(0, 0); });
+addEventListener("storage", () => { me = load(); render(); });  // changed in another tab
+addEventListener("hashchange", () => { filters.q = ""; render(); scrollTo(0, 0); enter(); });
 render();
+enter();
 </script>

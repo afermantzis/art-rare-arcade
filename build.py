@@ -23,7 +23,7 @@ def get(url):
 
 
 def pack_art(products):
-    sealed = [p for p in products if not any(e["name"] in ("Number", "Rarity") for e in p.get("extendedData", []))]
+    sealed = [p for p in products if not any(e["name"] in ("Number", "Rarity") for e in p.get("extendedData") or [])]
     for want in ("booster pack", "booster box"):
         hits = [p for p in sealed if want in p["name"].lower() and p.get("imageUrl")
                 and not any(w in p["name"].lower() for w in ("case", "bundle", "set of"))]
@@ -80,13 +80,13 @@ def main():
             products = get(f"{BASE}/{g['groupId']}/products")["results"]
             cards = []
             for p in products:
-                ext = {e["name"]: e["value"] for e in p.get("extendedData", [])}
+                ext = {e["name"]: e["value"] or "" for e in p.get("extendedData") or []}
                 if "Rarity" in ext:
                     seen.add(ext["Rarity"])
                 rarity = RARITY.get(ext.get("Rarity", "").strip().lower())
                 if rarity:
                     cards.append({"id": p["productId"], "n": p["name"], "no": ext.get("Number", ""),
-                                  "r": rarity, "img": p.get("imageUrl", ""), "url": p.get("url", "")})
+                                  "r": rarity, "img": p.get("imageUrl") or "", "url": p.get("url") or ""})
             if cards:
                 rows = {}
                 for r in get(f"{BASE}/{g['groupId']}/prices")["results"]:
@@ -95,9 +95,9 @@ def main():
                     c["p"], c["ask"] = price(rows.get(c["id"], []), rate)
                 sets.append({"id": g["groupId"], "name": g["name"], "code": g.get("abbreviation") or "",
                              "date": (g.get("publishedOn") or "")[:10], "pack": pack_art(products), "cards": cards})
-        except RuntimeError as e:
+        except Exception as e:
             failed.append(g["name"])
-            print(f"\n{e}")
+            print(f"\n{g['name']}: {e!r}")
         time.sleep(0.15)
     print()
     if not sets:
