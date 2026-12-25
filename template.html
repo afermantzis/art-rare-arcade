@@ -4,73 +4,94 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Poké TCG Tracker</title>
-<meta name="theme-color" content="#2b36d9">
+<meta name="theme-color" content="#fbfbf9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("ptt-theme")==="dark"?"dark":"light"}catch{}</script>
 <style>
-:root{--blue:#2b36d9;--ink:#141348;--sun:#ffd23f;--coral:#ff5470;--mint:#2ee6a8;--paper:#fff}
+:root{--bg:#fbfbf9;--page:#fbfbf9;--fg:#17181a;--mut:#6d7076;--accent:#e3350d;--soft:#efefec;--line:#e8e8e4;--btn:#17181a;--btnfg:#fff;--bar:#fbfbf9f2;--font:Outfit,system-ui,sans-serif;--meter:#e3350d;color-scheme:light}
+[data-theme=dark]{--bg:#0d0a22;--page:radial-gradient(120% 60% at 0 0,#43207a,transparent 60%),radial-gradient(100% 60% at 100% 100%,#0b5d77,transparent 60%),#0d0a22;--fg:#f2f0ff;--mut:#a7a1d6;--accent:#ff9ad5;--soft:#191438;--line:#ffffff24;--btn:linear-gradient(90deg,#7ef9ff,#c4a1ff);--btnfg:#0d0a22;--bar:#0d0a22ee;--font:"Chakra Petch",system-ui,sans-serif;--meter:linear-gradient(90deg,#7ef9ff,#ff9ad5);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--blue) radial-gradient(#ffffff24 2px,transparent 2px) 0 0/22px 22px;color:var(--paper);font:600 15px/1.4 Nunito,system-ui,sans-serif}
-header,main{max-width:720px;margin:auto;padding:16px}
-main{padding:8px}
-h1,h2{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;margin:0}
-h1{font-size:clamp(34px,7vw,60px);color:var(--sun);text-shadow:0 5px 0 var(--ink)}
-h2{font-size:28px;margin-bottom:10px}
-nav,.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
-button,select,input,.btn{font:800 14px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:10px;padding:7px 12px;box-shadow:0 4px 0 var(--ink);text-decoration:none}
-button,.btn{cursor:pointer}
-button:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
-:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
-.on{background:var(--sun)}
-.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px}
-.pack,.card{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:10px;box-shadow:0 4px 0 var(--ink);padding:3px;border-width:2px}
-.pack{display:flex;flex-direction:column;text-decoration:none;text-align:center;transition:transform .15s}
-.pack:hover,.pack:focus-visible{transform:translateY(-6px) rotate(-2deg)}
-.pack img,.noart{width:100%;aspect-ratio:3/5;object-fit:contain;display:block;flex:none}  /* every pack box is the same size */
-.pack b,.card h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:10.5px;line-height:1.2;height:2.4em;margin:4px 0 2px;overflow-wrap:anywhere}  /* fixed height keeps the bars level */
-.pack small,.card small{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.noart{display:grid;place-items:center;background:var(--coral);color:#fff;border-radius:8px;font:12px "Lilita One",system-ui;padding:4px;text-align:center;overflow:hidden;overflow-wrap:anywhere}
-.meter{height:9px;flex:none;border:2px solid var(--ink);border-radius:9px;overflow:hidden;margin:4px 0}
-.meter i{display:block;height:100%;background:var(--mint)}
-.art{position:relative;aspect-ratio:63/88;background:#d9d9ea;border-radius:8px;overflow:hidden;cursor:zoom-in}
-.art img{width:100%;height:100%;object-fit:contain;position:relative}
-.art span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px}
+html{background:var(--bg)}
+body{margin:0;min-height:100vh;padding-bottom:78px;background:var(--page) fixed;color:var(--fg);font:400 15px/1.4 var(--font)}
+header,main,footer{max-width:720px;margin:auto;padding:12px 10px 4px}
+main{padding:4px 8px}
+h1{font-size:clamp(23px,6.6vw,34px);font-weight:800;letter-spacing:-.02em;margin:0;line-height:1.15}
+h2{font-size:18px;font-weight:600;margin:8px 2px 10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#mode{display:flex;align-items:center;gap:6px;background:var(--soft);padding:5px 10px 5px 6px;font-size:13px}
+#mode i{width:30px;height:18px;border-radius:20px;background:#b9bac0;position:relative;transition:background .2s}
+#mode i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}
+#mode[aria-checked=true] i{background:#7a5cff}
+#mode[aria-checked=true] i::after{transform:translateX(12px)}
+.worth{display:flex;flex-direction:column;margin:8px 0 2px;font-size:13px;color:var(--mut)}
+.worth b{font-size:clamp(32px,10vw,46px);font-weight:600;line-height:1.1;color:var(--fg);font-variant-numeric:tabular-nums}
+#stats{font-size:12px;color:var(--mut);padding-bottom:8px;border-bottom:1px solid var(--line)}
+button,select,input,.btn{font:600 13px var(--font);color:var(--fg);background:var(--soft);border:1px solid transparent;border-radius:20px;padding:7px 12px}
+button{cursor:pointer}
+button:active{transform:scale(.95)}
+:focus-visible{outline:3px solid #7a5cff;outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center}
+.bar input[type=search]{flex:1;min-width:150px}
+footer{display:flex;gap:8px;justify-content:center;padding:20px 10px}
+.tabs{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:720px;display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--bar);border-top:1px solid var(--line);z-index:5}
+.tabs a{flex:1;text-align:center;padding:10px 0;border-radius:22px;font-size:13px;font-weight:700;color:var(--mut);text-decoration:none}
+.tabs a.sel{background:var(--btn);color:var(--btnfg)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 6px}
+.pack,.card{position:relative;display:flex;flex-direction:column;text-align:center;padding:2px;color:var(--fg);text-decoration:none;border:1.5px solid transparent;border-radius:12px}
+.pack{transition:transform .15s}
+.pack:hover,.pack:focus-visible{transform:translateY(-5px) rotate(-1.5deg)}
+.pack img,.noart{width:100%;aspect-ratio:3/5;object-fit:contain;display:block;flex:none;border-radius:6px;filter:drop-shadow(0 5px 5px #0003)}  /* every pack box is the same size */
+.noart{display:grid;place-items:center;background:linear-gradient(150deg,#e3350d,#ff9a5c);color:#fff;font-weight:700;font-size:12px;padding:4px;overflow:hidden;overflow-wrap:anywhere}
+.pack b,.card h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:11px;font-weight:600;line-height:1.2;height:2.4em;margin:5px 0 2px;overflow-wrap:anywhere}  /* fixed height keeps the bars level */
+.pack small,.card small{display:block;font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pack small:last-child{color:var(--fg);font-weight:700}
+.meter{height:4px;flex:none;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 6px}
+.meter i{display:block;height:100%;background:var(--meter)}
+.done{position:absolute;top:-6px;right:-4px;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font:800 14px/24px system-ui;text-align:center;z-index:1}
 .card{content-visibility:auto;contain-intrinsic-size:auto 220px;overflow-wrap:anywhere}  /* skip layout of off-screen cards */
-.miss .art{filter:grayscale(1);opacity:.5}
-.tag{position:absolute;top:3px;left:3px;padding:0 4px;border-radius:5px;border:1px solid var(--ink);background:var(--mint);color:var(--ink);font-weight:800;font-size:9px;pointer-events:none;font-style:normal}
-.diff{position:absolute;bottom:3px;left:3px;right:3px;background:#fff;color:var(--ink);border-radius:4px;text-align:center;font:800 9px/14px Nunito,system-ui;pointer-events:none}
-.price{display:block;font-size:11px;white-space:nowrap;text-align:center}
-.SAR{background:var(--sun)}
-.row{display:flex;justify-content:space-between;align-items:center;gap:2px;margin-top:5px;font-size:11px}
-.row button{flex:1;min-width:0;height:28px;padding:0;font-size:12px;white-space:nowrap;border-width:2px;border-radius:7px;box-shadow:0 2px 0 var(--ink)}
+.art{position:relative;aspect-ratio:63/88;background:var(--soft);border-radius:7px;overflow:hidden;cursor:zoom-in;box-shadow:0 3px 8px #0003}
+.art img{width:100%;height:100%;object-fit:contain;position:relative}
+.art span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:6px;font-size:11px}
+.miss .art{filter:grayscale(1);opacity:.45;box-shadow:none}
+.tag{position:absolute;top:3px;left:3px;padding:0 4px;border-radius:4px;background:#fff;color:#111;font-style:normal;font-weight:800;font-size:9px;pointer-events:none}
+.tag.SAR{background:#ffd23f}
+.diff{position:absolute;bottom:3px;left:3px;right:3px;background:#fff;color:#111;border-radius:4px;text-align:center;font:700 9px/14px system-ui;pointer-events:none}
+.price{display:block;font-size:11px;white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:2px;margin-top:4px;font-size:11px}
+.row button{flex:1;min-width:0;height:28px;padding:0;font-size:12px;white-space:nowrap}
+.row button:only-child{background:var(--btn);color:var(--btnfg)}
+.row button.on{background:var(--accent);color:#fff}
 .row b{flex:1;text-align:center}
-small{font-weight:600}
-.worth{display:inline-block;margin:12px 0 6px;padding:6px 16px;background:var(--sun);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink)}
-.worth b{display:block;font:400 clamp(30px,9vw,44px)/1.1 "Lilita One",Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.pack{position:relative}
-.done{position:absolute;top:-7px;right:-5px;width:24px;height:24px;border-radius:50%;background:var(--mint);border:2px solid var(--ink);font:800 14px/20px Nunito,system-ui;z-index:1}
-.pack.complete{background:var(--sun)}
 .spark,.toast{position:fixed;pointer-events:none;z-index:9}
-.spark{font-size:22px;-webkit-text-stroke:1px var(--ink)}
-.toast{left:50%;bottom:24px;transform:translateX(-50%);width:max-content;max-width:90vw;background:var(--mint);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink);padding:12px 18px;font:400 22px "Lilita One",Nunito,system-ui,sans-serif;text-align:center}
-dialog{border:4px solid var(--ink);border-radius:16px;padding:10px;max-width:92vw;text-align:center}
+.spark{font-size:22px}
+.toast{left:50%;bottom:90px;transform:translateX(-50%);width:max-content;max-width:90vw;background:var(--btn);color:var(--btnfg);border-radius:24px;box-shadow:0 8px 24px #0005;padding:12px 20px;font-size:18px;font-weight:700;text-align:center}
+dialog{border:1px solid var(--line);border-radius:18px;padding:10px;max-width:92vw;text-align:center;background:var(--bg);color:var(--fg)}
+dialog::backdrop{background:#000a}
+dialog a{color:var(--accent)}
 dialog img{max-width:80vw;max-height:74vh;display:block;margin:0 auto 10px}
+/* dark mode: holo foil */
+[data-theme=dark] h1{background:linear-gradient(90deg,#7ef9ff,#c4a1ff,#ff9ad5,#ffe68a);-webkit-background-clip:text;background-clip:text;color:transparent}
+[data-theme=dark] .worth b{color:#7ef9ff;text-shadow:0 0 14px #7ef9ff66}
+[data-theme=dark] .pack,[data-theme=dark] .card{background:linear-gradient(#191438,#191438) padding-box,linear-gradient(135deg,#7ef9ff88,#c4a1ff44,#ff9ad588) border-box;padding:3px}
+[data-theme=dark] .pack.complete{background:linear-gradient(135deg,#1f4b5c,#3d2463) padding-box,linear-gradient(135deg,#7ef9ff,#c4a1ff,#ff9ad5,#ffe68a) border-box;box-shadow:0 0 14px #c4a1ff88}
+[data-theme=dark] .done{background:linear-gradient(135deg,#7ef9ff,#ff9ad5);color:#0d0a22}
+[data-theme=dark] .noart{background:linear-gradient(150deg,#43207a,#0b5d77)}
+[data-theme=dark] .card:not(.miss) .art{box-shadow:0 0 9px #7ef9ff66}
+[data-theme=dark] .row button:not(:only-child){border-color:#6a5fb0;border-radius:8px}
+[data-theme=dark] .row button.on{color:#0d0a22}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <header>
-  <h1>Poké TCG Tracker</h1>
+  <div class="top"><h1>Poké TCG Tracker</h1><button id="mode" data-do="mode" role="switch" aria-checked="false" aria-label="Dark mode"><i></i>Dark</button></div>
   <div class="worth">My collection value<b id="worth">A$0.00</b></div>
   <div id="stats"></div>
-  <nav>
-    <a class="btn" href="#sets">Booster sets</a><a class="btn" href="#all">All cards</a>
-    <a class="btn" href="#wish">Wishlist</a><a class="btn" href="#track">Tracked</a>
-    <button data-do="export">Save backup</button><button data-do="import">Load backup</button>
-    <input type="file" id="file" hidden>
-  </nav>
 </header>
 <main></main>
+<footer><button data-do="export">Save backup</button><button data-do="import">Load backup</button><input type="file" id="file" hidden></footer>
+<nav class="tabs" aria-label="Pages"><a href="#sets">Sets</a><a href="#all">Cards</a><a href="#wish">Wishlist</a><a href="#track">Tracked</a></nav>
 <dialog><div></div><form method="dialog"><button>Close</button></form></dialog>
 <script>
 const DATA = /*DATA*/null;
@@ -113,7 +134,7 @@ function burst(x, y, n, reach) {
     s.className = "spark";
     s.setAttribute("aria-hidden", "true");
     s.textContent = i % 2 ? "★" : "✦";
-    Object.assign(s.style, {left: x + "px", top: y + "px", color: ["#ffd23f", "#ff5470", "#2ee6a8", "#fff"][i % 4]});
+    Object.assign(s.style, {left: x + "px", top: y + "px", color: ["#ffd23f", "#e3350d", "#3cc8e0", "#ff9ad5"][i % 4]});
     document.body.append(s);
     s.animate([{transform: "translate(0,0) scale(.4)", opacity: 1}, {transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(300deg) scale(1.2)`, opacity: 0}],
       {duration: 800, easing: "cubic-bezier(.1,.7,.4,1)"}).onfinish = () => s.remove();
@@ -206,13 +227,21 @@ function grid() {
   $("#grid").innerHTML = list.map(tile).join("") || "<p>No cards here. Change the filters, or add cards with ♥ or ★.</p>";
 }
 
+function setMode(dark) {
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  $("#mode").setAttribute("aria-checked", dark);
+  $('meta[name="theme-color"]').content = dark ? "#0d0a22" : "#fbfbf9";
+}
+
 function render() {
-  const v = view();
+  const v = view(), page = location.hash.slice(1).split("/")[0];
+  const tab = ["all", "wish", "track"].includes(page) ? page : "sets";
+  document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("sel", a.hash === "#" + tab));
   if (!v) {
-    $("main").innerHTML = `<h2>Pick a set</h2><div class="grid">${DATA.sets.map(s => {
+    $("main").innerHTML = `<h2>Booster sets</h2><div class="grid">${DATA.sets.map(s => {
       const have = s.cards.filter(qty).length;
       return `<a class="pack ${complete(s) ? "complete" : ""}" href="#set/${s.id}">${complete(s) ? `<span class="done" role="img" aria-label="Complete">✓</span>` : ""}${https(s.pack || "") ? img(s.pack, s.name + " booster") : `<div class="noart">${esc(s.name)}</div>`}
-        <b>${esc(s.name)}</b><br><small>${esc(s.code)} ${s.date.slice(0, 4)}</small>
+        <b>${esc(s.name)}</b><small>${esc(s.code)} ${s.date.slice(0, 4)}</small>
         <div class="meter"><i style="width:${100 * have / s.cards.length}%"></i></div><small>${have} of ${s.cards.length}</small></a>`;
     }).join("")}</div>`;
     return stats();
@@ -253,6 +282,12 @@ document.addEventListener("click", e => {
   const el = e.target.closest("[data-do]");
   if (!el) return;
   const act = el.dataset.do, c = byId.get(+el.closest("[data-id]")?.dataset.id);
+  if (act === "mode") {
+    const dark = el.getAttribute("aria-checked") !== "true";
+    setMode(dark);
+    try { localStorage.setItem("ptt-theme", dark ? "dark" : "light"); } catch {}
+    return;
+  }
   if (act === "export") return download("pokemon-backup.json", JSON.stringify(me));
   if (act === "import") return $("#file").click();
   if (act === "list") return download("wishlist.txt", wishText());
@@ -295,6 +330,7 @@ $("#file").addEventListener("change", async e => {
 
 addEventListener("storage", () => { me = load(); render(); });  // changed in another tab
 addEventListener("hashchange", () => { filters.q = ""; render(); scrollTo(0, 0); enter(); });
+setMode(document.documentElement.dataset.theme === "dark");
 render();
 enter();
 </script>
