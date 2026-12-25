@@ -8,8 +8,12 @@ BASE = os.environ.get("TCG_BASE", "https://tcgcsv.com/tcgplayer/85")  # 85 = Pok
 FX = os.environ.get("FX_URL", "https://api.frankfurter.dev/v1/latest?base=USD&symbols=AUD")
 RARITY = {"art rare": "AR", "illustration rare": "AR", "ar": "AR",
           "special art rare": "SAR", "special illustration rare": "SAR", "sar": "SAR"}
-RARITY_FIX = {567749: "SAR"}  # Iono 350/190 (SV4a): the source has no rarity for it
-MIN_SETS, MIN_CARDS = 38, 850  # counts on 2026-12-25; they only grow, so fewer means missing data
+# Illustration-style promos, picked by eye because the source does not mark them. Add new ones by product ID.
+PROMOS = [587758, 587805, 587806, 587856, 587891, 650395, 656026, 587925, 615009, 648603, 644687, 643120,  # SV-P
+          *range(723625, 723652), 725389, 725390]  # M-P: 30th Celebration starters 101-127, Pikachu ex 131 and 132
+RARITY_FIX = {567749: "SAR",  # Iono 350/190 (SV4a): the source has no rarity for it
+              **dict.fromkeys(PROMOS, "PROMO")}
+MIN_SETS, MIN_CARDS = 40, 890  # counts on 2026-12-25; they only grow, so fewer means missing data
 
 
 def words(name):
@@ -83,6 +87,7 @@ def report(sets, cards, seen, failed, rate):
         print(f"::notice title={title}::{text}")
 
     note("Totals", f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
+         f"{sum(c['r'] == 'PROMO' for c in cards)} of {len(PROMOS)} promos, "
          f"{sum(c['p'] is None for c in cards)} no price, {sum(c['ask'] for c in cards)} asking price, rate {rate}, {len(failed)} failed")
     note("Cards with no Pokemon (trainers)", ", ".join(sorted({c["n"].split(" - ")[0] for c in cards if not c["d"]})))
     note("Rarities", ", ".join(sorted(seen)))

@@ -59,6 +59,7 @@ footer{display:flex;gap:8px;justify-content:center;padding:20px 10px}
 .miss .art{filter:grayscale(1);opacity:.45;box-shadow:none}
 .tag{position:absolute;top:3px;left:3px;padding:0 4px;border-radius:4px;background:#fff;color:#111;font-style:normal;font-weight:800;font-size:9px;pointer-events:none}
 .tag.SAR{background:#ffd23f}
+.tag.PROMO{background:#111;color:#fff}
 .diff{position:absolute;bottom:3px;left:3px;right:3px;background:#fff;color:#111;border-radius:4px;text-align:center;font:700 9px/14px system-ui;pointer-events:none}
 .price{display:block;font-size:11px;white-space:nowrap}
 .row{display:flex;justify-content:space-between;align-items:center;gap:2px;margin-top:4px;font-size:11px}
@@ -80,6 +81,7 @@ dialog a{color:var(--accent)}
 #zoom .row [data-do=track]::after{content:" Track"}
 #stack{width:92vw;max-width:560px;padding-bottom:0}
 #stack .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#stack .card{content-visibility:visible}  /* few cards, so draw them all at once */
 #stack form{position:sticky;bottom:0;padding:10px;background:var(--bg);z-index:2}
 .slot{background:none;font:inherit}
 .slot>b{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -250,16 +252,17 @@ function tile(c, extra) {  // extra is only given in the Dex pop-up, which also 
   const diff = c.id in me.track && t != null && c.p != null ? c.p - t : 0;
   return `<article class="card ${n ? "" : "miss"}" data-id="${c.id}">
     <div class="art" data-do="zoom"><span>${esc(c.n)}</span>${img(c.img, c.n)}<i class="tag ${c.r}">${c.r}</i>${diff ? `<i class="diff" title="Change since tracked">${diff > 0 ? "▲" : "▼"} ${aud(Math.abs(diff))}</i>` : ""}</div>
-    <h3>${esc(c.n.replace(/ - \w+\/[\w-]+$/, ""))}</h3>${extra == null ? "" : `<div class="from">${img(c.set.pack || "", "")}<span>${esc(c.set.name)}</span></div>`}<small>${esc(view()?.set ? c.no : `${c.set.code || c.set.name} ${c.no}`)}</small>
+    <h3>${esc(c.n.replace(/ - \w+\/.*$/, ""))}</h3>${extra == null ? "" : `<div class="from">${img(c.set.pack || "", "")}<span>${esc(c.set.name)}</span></div>`}<small>${esc(view()?.set ? c.no : `${c.set.code || c.set.name} ${c.no}`)}</small>
     <b class="price">${aud(c.p)}${c.ask ? "*" : ""}</b>
     ${buttons(c)}${extra || ""}
   </article>`;
 }
 
-// Dex binder: one slot for each Pokemon. The card you chose is on top, then SAR before AR.
-const sarFirst = (a, b) => (b.r === "SAR") - (a.r === "SAR");
+// Dex binder: one slot for each Pokemon. The card you chose is on top, then SAR, AR, promo.
+const RANK = {SAR: 0, AR: 1, PROMO: 2};
+const byRank = (a, b) => RANK[a.r] - RANK[b.r];
 const dexCards = d => byDex.get(d) || [];
-const owned = d => dexCards(d).filter(qty).sort((a, b) => (b.id === me.top[d]) - (a.id === me.top[d]) || sarFirst(a, b));
+const owned = d => dexCards(d).filter(qty).sort((a, b) => (b.id === me.top[d]) - (a.id === me.top[d]) || byRank(a, b));
 const dexNo = d => "#" + String(d).padStart(4, "0");
 
 function slot(d) {
@@ -278,10 +281,10 @@ function dexCount() {
 }
 
 function fillStack(d) {
-  const mine = owned(d), rest = dexCards(d).filter(c => !qty(c)).sort(sarFirst);
+  const mine = owned(d), rest = dexCards(d).filter(c => !qty(c)).sort(byRank);
   const top = (c, i) => mine.length > 1 ? `<div class="row"><button data-do="top" class="${i ? "" : "on"}" aria-pressed="${!i}">${i ? "Put on top" : "On top"}</button></div>` : "";
   $("#stack").dataset.dex = d;
-  $("#stack>div").innerHTML = `<h2>${dexNo(d)} ${esc(DATA.dex[d - 1])}</h2><p>${mine.length + rest.length ? `You own ${mine.length} of ${mine.length + rest.length} cards.` : "No AR or SAR card of this Pokémon is in the app yet."}</p>
+  $("#stack>div").innerHTML = `<h2>${dexNo(d)} ${esc(DATA.dex[d - 1])}</h2><p>${mine.length + rest.length ? `You own ${mine.length} of ${mine.length + rest.length} cards.` : "No AR, SAR or promo card of this Pokémon is in the app yet."}</p>
     <div class="grid">${mine.map((c, i) => tile(c, top(c, i))).join("")}${rest.map(c => tile(c, "")).join("")}</div>`;
 }
 
@@ -357,7 +360,7 @@ function render() {
   $("main").innerHTML = `<h2>${esc(v.title)}</h2>${v.set ? `<p id="mine"></p>` : ""}
     <div class="bar">
       <input data-f="q" type="search" placeholder="Name, number or set" aria-label="Search" value="${esc(filters.q)}">
-      ${opts("rarity", [["", "AR and SAR"], ["AR", "AR only"], ["SAR", "SAR only"]])}
+      ${opts("rarity", [["", "All types"], ["AR", "AR only"], ["SAR", "SAR only"], ["PROMO", "Promos only"]])}
       ${opts("show", [["", "Have and missing"], ["have", "Have"], ["missing", "Missing"], ["dupes", "Extra copies"]])}
       ${opts("sort", [["no", "Set order"], ["down", "Most valuable"], ["up", "Cheapest"], ["name", "Name"]])}
       <input data-f="max" type="number" min="0" placeholder="Max A$" aria-label="Maximum price in AUD" value="${esc(filters.max)}" style="width:100px">

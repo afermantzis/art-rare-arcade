@@ -5,7 +5,7 @@ import build
 os.environ.pop("GITHUB_ACTIONS", None)  # no fake notices on the run page
 
 
-def fake(rate=1.5, sets=38, prices=True, bad_id=False):
+def fake(rate=1.5, sets=build.MIN_SETS, prices=True, bad_id=False):
     def get(url):
         if url == build.FX:
             return {"rates": {"AUD": rate}}
@@ -46,7 +46,7 @@ class Build(unittest.TestCase):
             self.assertEqual(build.dex(name), number, name)
 
     def test_bad_data_stops(self):
-        for kw in ({"rate": 0}, {"sets": 37}, {"prices": False}, {"bad_id": True}):
+        for kw in ({"rate": 0}, {"sets": build.MIN_SETS - 1}, {"prices": False}, {"bad_id": True}):
             with self.subTest(kw), self.assertRaises(SystemExit):
                 self.run_build(**kw)
 
