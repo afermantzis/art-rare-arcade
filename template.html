@@ -133,7 +133,7 @@ dialog a{color:var(--accent)}
   </div>
   <div class="top"><div class="worth">My collection value<b id="worth">A$0.00</b></div><button id="mode" data-do="mode" role="switch" aria-checked="false" aria-label="Dark mode"><i></i>Dark</button></div>
   <div id="stats"></div>
-  <div class="bar"><button data-do="export">Save backup</button><button data-do="import">Load backup</button><input type="file" id="file" hidden></div>
+  <div class="bar"><button data-do="export">Save backup</button><button data-do="import">Load backup</button><button data-do="undo" id="undo" hidden>Undo load</button><input type="file" id="file" hidden></div>
 </header>
 <main></main>
 <nav class="tabs" aria-label="Pages"><a href="#sets">Sets</a><a href="#all">Cards</a><a href="#dex">Dex</a><a href="#wish">Wishlist</a><a href="#track">Tracked</a></nav>
@@ -172,6 +172,15 @@ function load() {
 }
 let me = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { alert("This browser will not save. Use Save backup."); } };
+const kept = name => { try { return localStorage.getItem(KEY + name); } catch { return null; } };
+function replaceMarks(next) {
+  // A second load in a row keeps the first copy, so Undo load always goes back to your own marks.
+  if (kept("-loaded") !== JSON.stringify(me)) keep("-before-load", JSON.stringify(me));
+  me = next;
+  save();
+  keep("-loaded", JSON.stringify(me));
+}
+const canUndo = () => kept("-loaded") === JSON.stringify(me) && ![null, JSON.stringify(clean())].includes(kept("-before-load"));
 const qty = c => Math.max(0, parseInt(me.own[c.id]) || 0);
 const total = (list, f) => list.reduce((t, c) => t + f(c), 0);
 const filters = {q: "", rarity: "", show: "", sort: "no", max: ""};
@@ -246,6 +255,7 @@ function countTo(to) {
 function stats() {
   const have = cards.filter(qty), done = DATA.sets.filter(complete).length;
   countTo(value(have));
+  $("#undo").hidden = !canUndo();
   $("#stats").textContent = `${have.length} of ${cards.length} cards collected, ${done} of ${DATA.sets.length} sets complete. Prices from ${DATA.built}.${Date.now() - Date.parse(DATA.built) > 3 * 864e5 ? " These prices are out of date." : ""}`;
   const set = view()?.set;
   if (set && $("#mine")) $("#mine").textContent = `${complete(set) ? "✓ Complete. " : ""}You own ${set.cards.filter(qty).length} of ${set.cards.length}, worth ${aud(value(set.cards))}.`;
@@ -405,7 +415,7 @@ function download(name, text) {
   a.href = URL.createObjectURL(new Blob([text], {type: name.endsWith(".json") ? "application/json" : "text/plain"}));
   a.download = name;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);  // phones ask before they save, so keep the file for a minute
 }
 
 document.addEventListener("click", e => {
@@ -420,6 +430,7 @@ document.addEventListener("click", e => {
   }
   if (act === "export") return download("pokemon-backup.json", JSON.stringify(me));
   if (act === "import") return $("#file").click();
+  if (act === "undo") { me = clean(JSON.parse(kept("-before-load"))); save(); return render(); }
   if (act === "list") return download("wishlist.txt", wishText());
   if (act === "copy") return new Promise(ok => ok(navigator.clipboard.writeText(wishText()))).then(() => el.textContent = "Copied", () => download("wishlist.txt", wishText()));
   if (act === "dex") { fillStack(+el.dataset.dex); return grow($("#stack"), el); }
@@ -429,7 +440,13 @@ document.addEventListener("click", e => {
     const i = $("#zoom img"); if (i) i.dataset.altSrc = c.img;
     return grow($("#zoom"), el);
   }
-  if (act === "wishall") { shown(view().list).filter(x => !qty(x)).forEach(x => me.wish[x.id] = 1); save(); return render(); }
+  if (act === "wishall") {
+    const add = shown(view().list).filter(x => !qty(x) && !me.wish[x.id]);
+    if (!add.length || !confirm(`Add ${add.length} cards to your wishlist?`)) return;
+    add.forEach(x => me.wish[x.id] = 1);
+    save();
+    return render();
+  }
   const isNew = act === "more" && !qty(c);
   if (act === "more") { me.own[c.id] = qty(c) + 1; delete me.wish[c.id]; }
   if (act === "less") { me.own[c.id] = qty(c) - 1; if (me.own[c.id] < 1) delete me.own[c.id]; }
@@ -480,8 +497,8 @@ $("#file").addEventListener("change", async e => {
     if (!isObj(o.own)) throw 0;
     const next = clean(o), has = m => `${Object.keys(m.own).length} owned, ${Object.keys(m.wish).length} wishlist, ${Object.keys(m.track).length} tracked`;
     if (has(me) === has(clean()) || confirm(`Replace your marks (${has(me)}) with this backup (${has(next)})?`)) {
-      keep("-before-load", JSON.stringify(me));
-      me = next; save(); render();
+      replaceMarks(next);
+      render();
     }
   } catch { alert("That file is not a backup from this page."); }
   e.target.value = "";
@@ -495,6 +512,8 @@ addEventListener("hashchange", () => {
   scrollTo(0, 0);
   enter();
 });
+const late = cards.filter(c => me.track[c.id] === null && c.p != null);  // tracked before the card had a price
+if (late.length) { late.forEach(c => me.track[c.id] = c.p); save(); }
 setMode(document.documentElement.dataset.theme === "dark");
 render();
 enter();

@@ -1,11 +1,11 @@
 """Builds pokemon-tracker.html: Japanese Art Rare and Special Art Rare cards.
 Data: tcgcsv.com (TCGplayer Japan). Prices: USD market price converted to AUD.
 Run again any time for fresh prices; ticks are kept in the browser."""
-import argparse, datetime, json, os, pathlib, re, sys, time, unicodedata, urllib.request
+import datetime, json, os, pathlib, re, sys, time, unicodedata, urllib.request
 
 HERE = pathlib.Path(__file__).resolve().parent
-BASE = os.environ.get("TCG_BASE", "https://tcgcsv.com/tcgplayer/85")  # 85 = Pokemon Japan
-FX = os.environ.get("FX_URL", "https://api.frankfurter.dev/v1/latest?base=USD&symbols=AUD")
+BASE = "https://tcgcsv.com/tcgplayer/85"  # 85 = Pokemon Japan
+FX = "https://api.frankfurter.dev/v1/latest?base=USD&symbols=AUD"
 RARITY = {"art rare": "AR", "illustration rare": "AR", "ar": "AR",
           "special art rare": "SAR", "special illustration rare": "SAR", "sar": "SAR"}
 # Illustration-style promos, picked by eye because the source does not mark them. Add new ones by product ID.
@@ -41,6 +41,8 @@ def get(url):
                 raise ValueError(data.get("errors"))
             return data
         except Exception as e:
+            if getattr(e, "code", None) == 404 and url.endswith("/products"):
+                return {"results": []}  # the set was removed; check() still stops the build if it was one of ours
             if attempt == 2:
                 raise RuntimeError(f"Could not load {url}: {e}")
             time.sleep(2 * (attempt + 1))
@@ -74,7 +76,7 @@ def check(cards, sets, rate):
         sys.exit("Data is incomplete: too many cards have no price")
 
 
-def report(sets, cards, seen, failed, rate):
+def report(totals, sets, cards, seen):
     """Build summary as GitHub notices, readable from the run's page."""
     def status(url):
         try:
@@ -86,9 +88,7 @@ def report(sets, cards, seen, failed, rate):
     def note(title, text):
         print(f"::notice title={title}::{text}")
 
-    note("Totals", f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
-         f"{sum(c['r'] == 'PROMO' for c in cards)} of {len(PROMOS)} promos, "
-         f"{sum(c['p'] is None for c in cards)} no price, {sum(c['ask'] for c in cards)} asking price, rate {rate}, {len(failed)} failed")
+    note("Totals", totals)
     note("Cards with no Pokemon (trainers)", ", ".join(sorted({c["n"].split(" - ")[0] for c in cards if not c["d"]})))
     note("Rarities", ", ".join(sorted(seen)))
     note("Sets", "; ".join(f"{s['name']} {len(s['cards'])}{'' if s['pack'] else ' NOPACK'}" for s in sets))
@@ -100,14 +100,7 @@ def report(sets, cards, seen, failed, rate):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--rate", type=float, help="AUD per 1 USD, if the live rate cannot load")
-    args = ap.parse_args()
-    try:
-        rate = args.rate or get(FX)["rates"]["AUD"]
-    except Exception as e:
-        sys.exit(f"{e}\nRun again with --rate, for example: python build.py --rate <AUD per USD>")
-
+    rate = get(FX)["rates"]["AUD"]
     sets, seen, failed = [], set(), []
     groups = get(BASE + "/groups")["results"]
     for i, g in enumerate(groups, 1):
@@ -149,13 +142,14 @@ def main():
     out.write_text(html, encoding="utf-8")
 
     print(f"Done: {out}")
-    print(f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
-          f"{sum(c['p'] is None for c in cards)} with no price, rate {rate}")
-    print("Sets with no booster art:", ", ".join(s["name"] for s in sets if not s["pack"]) or "none")
+    totals = (f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
+              f"{sum(c['r'] == 'PROMO' for c in cards)} of {len(PROMOS)} promos, "
+              f"{sum(c['p'] is None for c in cards)} no price, {sum(c['ask'] for c in cards)} asking price, rate {rate}, {len(failed)} failed")
+    print(totals)
     if failed:
         print("WARNING, sets that failed to load (run again):", ", ".join(failed))
     if os.environ.get("GITHUB_ACTIONS"):
-        report(sets, cards, seen, failed, rate)
+        report(totals, sets, cards, seen)
         if failed:
             sys.exit(1)  # keep the previous page online
 

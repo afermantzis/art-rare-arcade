@@ -17,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: python3 test_build.py
+      - run: node test_marks.mjs
       - run: python3 build.py
       - run: mkdir site && cp pokemon-tracker.html site/index.html && cp manifest.webmanifest icon-*.png site/
       - uses: actions/upload-pages-artifact@v4
