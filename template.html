@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Art Rare Arcade</title>
+<meta name="theme-color" content="#2b36d9">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#2b36d9;--ink:#141348;--sun:#ffd23f;--coral:#ff5470;--mint:#2ee6a8;--paper:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--blue) radial-gradient(#ffffff24 2px,transparent 2px) 0 0/22px 22px;color:var(--paper);font:600 15px/1.4 Nunito,system-ui,sans-serif}
+header,main{max-width:1200px;margin:auto;padding:16px}
+h1,h2{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;margin:0}
+h1{font-size:clamp(34px,7vw,60px);color:var(--sun);text-shadow:0 5px 0 var(--ink)}
+h2{font-size:28px;margin-bottom:10px}
+nav,.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}
+button,select,input,.btn{font:800 14px Nunito,system-ui,sans-serif;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:10px;padding:7px 12px;box-shadow:0 4px 0 var(--ink);text-decoration:none}
+button,.btn{cursor:pointer}
+button:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.on{background:var(--sun)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:18px}
+.pack,.card{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink);padding:8px}
+.pack{display:block;text-decoration:none;text-align:center;transition:transform .15s}
+.pack:hover,.pack:focus-visible{transform:translateY(-6px) rotate(-2deg)}
+.pack img,.noart{width:100%;height:220px;object-fit:contain;display:block}
+.noart{display:grid;place-items:center;background:var(--coral);color:#fff;border-radius:8px;font:28px "Lilita One",system-ui;padding:8px;text-align:center}
+.meter{height:12px;border:2px solid var(--ink);border-radius:9px;overflow:hidden;margin:6px 0}
+.meter i{display:block;height:100%;background:var(--mint)}
+.art{position:relative;aspect-ratio:63/88;background:#d9d9ea;border-radius:8px;overflow:hidden;cursor:zoom-in}
+.art img{width:100%;height:100%;object-fit:contain;position:relative}
+.art span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px}
+.miss .art{filter:grayscale(1);opacity:.5}
+.card h3{font-size:13px;margin:6px 0 2px;line-height:1.25}
+.tag{display:inline-block;padding:0 7px;border-radius:6px;background:var(--mint);font-weight:800;font-size:12px}
+.SAR{background:var(--sun)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:6px}
+.row button{padding:3px 8px;white-space:nowrap;box-shadow:0 3px 0 var(--ink)}
+small{font-weight:600}
+dialog{border:4px solid var(--ink);border-radius:16px;padding:10px;max-width:92vw;text-align:center}
+dialog img{max-width:80vw;max-height:74vh;display:block;margin:0 auto 10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<header>
+  <h1>Art Rare Arcade</h1>
+  <div id="stats"></div>
+  <nav>
+    <a class="btn" href="#sets">Booster sets</a><a class="btn" href="#all">All cards</a>
+    <a class="btn" href="#wish">Wishlist</a><a class="btn" href="#track">Tracked</a>
+    <button data-do="export">Save backup</button><button data-do="import">Load backup</button>
+    <input type="file" id="file" accept=".json" hidden>
+  </nav>
+</header>
+<main></main>
+<dialog><div></div><form method="dialog"><button>Close</button></form></dialog>
+<script>
+const DATA = /*DATA*/null;
+const KEY = "jp-art-arcade-v1";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const https = u => /^https:\/\//.test(u) ? esc(u) : "";
+const big = u => u.replace("_200w.", "_400w.");
+const aud = n => n == null ? "No price" : "A$" + n.toFixed(2);
+const cards = DATA.sets.flatMap(s => s.cards.map(c => Object.assign(c, {set: s})));
+const byId = new Map(cards.map(c => [c.id, c]));
+
+const clean = o => ({own: {...(o && o.own)}, wish: {...(o && o.wish)}, track: {...(o && o.track)}});
+let me = clean();
+try { me = clean(JSON.parse(localStorage.getItem(KEY))); } catch {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { alert("This browser will not save. Use Save backup."); } };
+const qty = c => Math.max(0, parseInt(me.own[c.id]) || 0);
+const total = (list, f) => list.reduce((t, c) => t + f(c), 0);
+const filters = {q: "", rarity: "", show: "", sort: "no", max: ""};
+
+function stats() {
+  const have = cards.filter(qty);
+  $("#stats").textContent = `${have.length} of ${cards.length} cards collected. Collection worth about ${aud(total(have, c => (c.p || 0) * qty(c)))}. Prices from ${DATA.built}.`;
+}
+
+// Picture with a fallback: large size, then the original, then the name underneath.
+const img = (u, alt) => https(u) ? `<img loading="lazy" alt="${esc(alt)}" src="${https(big(u))}" data-alt-src="${https(u)}">` : "";
+document.addEventListener("error", e => {
+  const t = e.target;
+  if (t.tagName !== "IMG") return;
+  if (t.dataset.altSrc && t.src !== t.dataset.altSrc) { t.src = t.dataset.altSrc; delete t.dataset.altSrc; }
+  else t.remove();
+}, true);
+
+function tile(c) {
+  const n = qty(c), t = me.track[c.id];
+  const diff = c.id in me.track && t != null && c.p != null ? c.p - t : 0;
+  return `<article class="card ${n ? "" : "miss"}" data-id="${c.id}">
+    <div class="art" data-do="zoom"><span>${esc(c.n)}</span>${img(c.img, c.n)}</div>
+    <h3>${esc(c.n)}</h3><small>${esc(c.set.name)} ${esc(c.no)}</small>
+    <div class="row"><span class="tag ${c.r}">${c.r}</span><b>${aud(c.p)}${c.ask ? "*" : ""}</b></div>
+    ${diff ? `<small>${diff > 0 ? "Up" : "Down"} ${aud(Math.abs(diff))} since tracked</small>` : ""}
+    <div class="row">${n ? `<button data-do="less" aria-label="One less copy">−</button><b>×${n}</b><button data-do="more" aria-label="One more copy">+</button>` : `<button data-do="more">Got it</button>`}</div>
+    <div class="row"><button data-do="wish" class="${me.wish[c.id] ? "on" : ""}" aria-pressed="${!!me.wish[c.id]}">♥ Wish</button><button data-do="track" class="${c.id in me.track ? "on" : ""}" aria-pressed="${c.id in me.track}">★ Track</button></div>
+  </article>`;
+}
+
+function view() {
+  const [page, id] = location.hash.slice(1).split("/");
+  const set = DATA.sets.find(s => String(s.id) === id);
+  if (set) return {title: set.name, list: set.cards};
+  if (page === "all") return {title: "All cards", list: cards};
+  if (page === "wish") return {title: "Wishlist", list: cards.filter(c => me.wish[c.id])};
+  if (page === "track") return {title: "Tracked cards", list: cards.filter(c => c.id in me.track)};
+}
+
+function shown(list) {
+  const f = filters, q = f.q.toLowerCase();
+  const test = {"": () => true, have: qty, missing: c => !qty(c), dupes: c => qty(c) > 1};
+  const by = {no: null, up: (a, b) => (a.p ?? 1e9) - (b.p ?? 1e9), down: (a, b) => (b.p ?? -1) - (a.p ?? -1), name: (a, b) => a.n.localeCompare(b.n)};
+  const out = list.filter(c => (!q || `${c.n} ${c.no} ${c.set.name} ${c.set.code}`.toLowerCase().includes(q))
+    && (!f.rarity || c.r === f.rarity) && test[f.show](c) && (f.max === "" || (c.p != null && c.p <= +f.max)));
+  return by[f.sort] ? out.sort(by[f.sort]) : out.sort((a, b) => DATA.sets.indexOf(a.set) - DATA.sets.indexOf(b.set) || a.no.localeCompare(b.no, undefined, {numeric: true}));
+}
+
+const opts = (key, list) => `<select data-f="${key}" aria-label="${key}">${list.map(([v, l]) => `<option value="${v}" ${filters[key] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+
+function grid() {
+  const list = shown(view().list);
+  $("#count").textContent = `${list.length} cards, ${aud(total(list, c => c.p || 0))} for one of each`;
+  $("#grid").innerHTML = list.map(tile).join("") || "<p>No cards here. Change the filters, or add cards with ♥ Wish or ★ Track.</p>";
+}
+
+function render() {
+  stats();
+  const v = view();
+  if (!v) {
+    $("main").innerHTML = `<h2>Pick a set</h2><div class="grid">${DATA.sets.map(s => {
+      const have = s.cards.filter(qty).length;
+      return `<a class="pack" href="#set/${s.id}">${https(s.pack || "") ? img(s.pack, s.name + " booster") : `<div class="noart">${esc(s.name)}</div>`}
+        <b>${esc(s.name)}</b><br><small>${esc(s.code)} ${s.date.slice(0, 4)}</small>
+        <div class="meter"><i style="width:${100 * have / s.cards.length}%"></i></div><small>${have} of ${s.cards.length}</small></a>`;
+    }).join("")}</div>`;
+    return;
+  }
+  $("main").innerHTML = `<h2>${esc(v.title)}</h2>
+    <div class="bar">
+      <input data-f="q" type="search" placeholder="Name, number or set" aria-label="Search" value="${esc(filters.q)}">
+      ${opts("rarity", [["", "AR and SAR"], ["AR", "AR only"], ["SAR", "SAR only"]])}
+      ${opts("show", [["", "Have and missing"], ["have", "Have"], ["missing", "Missing"], ["dupes", "Extra copies"]])}
+      ${opts("sort", [["no", "Set order"], ["down", "Most valuable"], ["up", "Cheapest"], ["name", "Name"]])}
+      <input data-f="max" type="number" min="0" placeholder="Max A$" aria-label="Maximum price in AUD" value="${esc(filters.max)}" style="width:100px">
+    </div>
+    <div class="bar">
+      <button data-do="wishall">Wishlist the missing cards shown</button>
+      <button data-do="copy">Copy wishlist</button><button data-do="list">Download wishlist</button>
+    </div>
+    <p id="count"></p><div class="grid" id="grid"></div>
+    <p><small>TCGplayer Japan market price, converted at ${DATA.rate} AUD per USD. * means no recent sale, so the middle asking price.</small></p>`;
+  grid();
+}
+
+function wishText() {
+  const list = cards.filter(c => me.wish[c.id] && !qty(c));
+  return `Wishlist (${list.length} cards, about ${aud(total(list, c => c.p || 0))})\n` +
+    list.map(c => `${c.n} [${c.r}] ${c.set.name} ${c.no} - ${aud(c.p)}`).join("\n");
+}
+
+function download(name, text) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type: "text/plain"}));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-do]");
+  if (!el) return;
+  const act = el.dataset.do, c = byId.get(+el.closest("[data-id]")?.dataset.id);
+  if (act === "export") return download("pokemon-backup.json", JSON.stringify(me));
+  if (act === "import") return $("#file").click();
+  if (act === "list") return download("wishlist.txt", wishText());
+  if (act === "copy") return navigator.clipboard.writeText(wishText()).then(() => el.textContent = "Copied", () => download("wishlist.txt", wishText()));
+  if (act === "zoom") {
+    $("dialog div").innerHTML = `${img(c.img.replace("_200w.", "_in_1000x1000."), c.n)}<p>${esc(c.n)}${https(c.url) ? ` <a href="${https(c.url)}" target="_blank" rel="noopener">See on TCGplayer</a>` : ""}</p>`;
+    const i = $("dialog img"); if (i) i.dataset.altSrc = c.img;
+    return $("dialog").showModal();
+  }
+  if (act === "wishall") { shown(view().list).filter(x => !qty(x)).forEach(x => me.wish[x.id] = 1); save(); return render(); }
+  if (act === "more") { me.own[c.id] = qty(c) + 1; delete me.wish[c.id]; }
+  if (act === "less") { me.own[c.id] = qty(c) - 1; if (me.own[c.id] < 1) delete me.own[c.id]; }
+  if (act === "wish") me.wish[c.id] ? delete me.wish[c.id] : me.wish[c.id] = 1;
+  if (act === "track") c.id in me.track ? delete me.track[c.id] : me.track[c.id] = c.p;
+  save(); stats();
+  el.closest("[data-id]").outerHTML = tile(c);  // redraw one card, keep scroll position
+});
+
+document.addEventListener("input", e => {
+  const key = e.target.dataset.f;
+  if (key) { filters[key] = e.target.value; grid(); }
+});
+
+$("#file").addEventListener("change", async e => {
+  try {
+    const o = JSON.parse(await e.target.files[0].text());
+    if (!o || typeof o.own !== "object") throw 0;
+    me = clean(o); save(); render();
+  } catch { alert("That file is not a backup from this page."); }
+  e.target.value = "";
+});
+
+addEventListener("hashchange", () => { filters.q = ""; render(); scrollTo(0, 0); });
+render();
+</script>

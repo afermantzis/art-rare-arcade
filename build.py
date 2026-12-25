@@ -1,0 +1,127 @@
+"""Builds pokemon-tracker.html: Japanese Art Rare and Special Art Rare cards.
+Data: tcgcsv.com (TCGplayer Japan). Prices: USD market price converted to AUD.
+Run again any time for fresh prices; ticks are kept in the browser."""
+import argparse, datetime, json, os, pathlib, sys, time, urllib.request
+
+HERE = pathlib.Path(__file__).resolve().parent
+BASE = os.environ.get("TCG_BASE", "https://tcgcsv.com/tcgplayer/85")  # 85 = Pokemon Japan
+FX = os.environ.get("FX_URL", "https://api.frankfurter.dev/v1/latest?base=USD&symbols=AUD")
+RARITY = {"art rare": "AR", "illustration rare": "AR", "ar": "AR",
+          "special art rare": "SAR", "special illustration rare": "SAR", "sar": "SAR"}
+
+
+def get(url):
+    for attempt in range(3):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "jp-art-tracker/1.0"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                return json.load(r)
+        except Exception as e:
+            if attempt == 2:
+                raise RuntimeError(f"Could not load {url}: {e}")
+            time.sleep(2 * (attempt + 1))
+
+
+def pack_art(products):
+    sealed = [p for p in products if not any(e["name"] in ("Number", "Rarity") for e in p.get("extendedData", []))]
+    for want in ("booster pack", "booster box"):
+        hits = [p for p in sealed if want in p["name"].lower() and p.get("imageUrl")
+                and not any(w in p["name"].lower() for w in ("case", "bundle", "set of"))]
+        if hits:
+            return min(hits, key=lambda p: len(p["name"]))["imageUrl"]
+    return None
+
+
+def price(rows, rate):
+    for field in ("marketPrice", "midPrice"):
+        for r in rows:
+            if r.get(field):
+                return round(r[field] * rate, 2), field == "midPrice"
+    return None, False
+
+
+def report(sets, cards, seen, failed, rate):
+    """Build summary as GitHub notices, readable from the run's page."""
+    def status(url):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=30) as r:
+                return str(r.status)
+        except Exception as e:
+            return str(getattr(e, "code", type(e).__name__))
+
+    def note(title, text):
+        print(f"::notice title={title}::{text}")
+
+    note("Totals", f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
+         f"{sum(c['p'] is None for c in cards)} no price, {sum(c['ask'] for c in cards)} asking price, rate {rate}, {len(failed)} failed")
+    note("Rarities", ", ".join(sorted(seen)))
+    note("Sets", "; ".join(f"{s['name']} {len(s['cards'])}{'' if s['pack'] else ' NOPACK'}" for s in sets))
+    top = sorted((c for c in cards if c["p"]), key=lambda c: -c["p"])[:5]
+    note("Top cards", "; ".join(f"{c['n']} {c['r']} A${c['p']}" for c in top))
+    urls = [c["img"] for c in cards[:3] + cards[-3:]]
+    note("Card images", " ".join(f"{status(u)}/{status(u.replace('_200w.', '_400w.'))}" for u in urls))
+    note("Pack images", " ".join(status(s["pack"]) for s in [s for s in sets if s["pack"]][:6]))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rate", type=float, help="AUD per 1 USD, if the live rate cannot load")
+    args = ap.parse_args()
+    try:
+        rate = args.rate or get(FX)["rates"]["AUD"]
+    except Exception as e:
+        sys.exit(f"{e}\nRun again with --rate, for example: python build.py --rate <AUD per USD>")
+
+    sets, seen, failed = [], set(), []
+    groups = get(BASE + "/groups")["results"]
+    for i, g in enumerate(groups, 1):
+        print(f"\r{i}/{len(groups)} sets checked", end="", flush=True)
+        try:
+            products = get(f"{BASE}/{g['groupId']}/products")["results"]
+            cards = []
+            for p in products:
+                ext = {e["name"]: e["value"] for e in p.get("extendedData", [])}
+                if "Rarity" in ext:
+                    seen.add(ext["Rarity"])
+                rarity = RARITY.get(ext.get("Rarity", "").strip().lower())
+                if rarity:
+                    cards.append({"id": p["productId"], "n": p["name"], "no": ext.get("Number", ""),
+                                  "r": rarity, "img": p.get("imageUrl", ""), "url": p.get("url", "")})
+            if cards:
+                rows = {}
+                for r in get(f"{BASE}/{g['groupId']}/prices")["results"]:
+                    rows.setdefault(r["productId"], []).append(r)
+                for c in cards:
+                    c["p"], c["ask"] = price(rows.get(c["id"], []), rate)
+                sets.append({"id": g["groupId"], "name": g["name"], "code": g.get("abbreviation") or "",
+                             "date": (g.get("publishedOn") or "")[:10], "pack": pack_art(products), "cards": cards})
+        except RuntimeError as e:
+            failed.append(g["name"])
+            print(f"\n{e}")
+        time.sleep(0.15)
+    print()
+    if not sets:
+        sys.exit(f"No Art Rare cards found. Rarity names seen: {sorted(seen)}")
+
+    sets.sort(key=lambda s: s["date"], reverse=True)
+    data = {"built": datetime.date.today().isoformat(), "rate": rate, "sets": sets}
+    blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
+    html = (HERE / "template.html").read_text(encoding="utf-8").replace("/*DATA*/null", blob)
+    out = HERE / "pokemon-tracker.html"
+    out.write_text(html, encoding="utf-8")
+
+    cards = [c for s in sets for c in s["cards"]]
+    print(f"Done: {out}")
+    print(f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
+          f"{sum(c['p'] is None for c in cards)} with no price, rate {rate}")
+    print("Sets with no booster art:", ", ".join(s["name"] for s in sets if not s["pack"]) or "none")
+    if failed:
+        print("WARNING, sets that failed to load (run again):", ", ".join(failed))
+    if os.environ.get("GITHUB_ACTIONS"):
+        report(sets, cards, seen, failed, rate)
+        if failed:
+            sys.exit(1)  # keep the previous page online
+
+
+if __name__ == "__main__":
+    main()
