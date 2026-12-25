@@ -43,7 +43,7 @@ footer{display:flex;gap:8px;justify-content:center;padding:20px 10px}
 .pack,.card{position:relative;display:flex;flex-direction:column;text-align:center;padding:2px;color:var(--fg);text-decoration:none;border:1.5px solid transparent;border-radius:12px}
 .pack{transition:transform .15s}
 .pack:hover,.pack:focus-visible{transform:translateY(-5px) rotate(-1.5deg)}
-.pack img,.noart{width:100%;aspect-ratio:3/5;object-fit:contain;display:block;flex:none;border-radius:6px;filter:drop-shadow(0 5px 5px #0003)}  /* every pack box is the same size */
+.pack img,.noart{width:100%;aspect-ratio:1/2;object-fit:cover;display:block;flex:none;border-radius:6px;filter:drop-shadow(0 5px 5px #0003)}  /* packs are all about 1:2, so cover trims the white margins */
 .noart{display:grid;place-items:center;background:linear-gradient(150deg,#e3350d,#ff9a5c);color:#fff;font-weight:700;font-size:12px;padding:4px;overflow:hidden;overflow-wrap:anywhere}
 .pack b,.card h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:11px;font-weight:600;line-height:1.2;height:2.4em;margin:5px 0 2px;overflow-wrap:anywhere}  /* fixed height keeps the bars level */
 .pack small,.card small{display:block;font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -71,7 +71,12 @@ footer{display:flex;gap:8px;justify-content:center;padding:20px 10px}
 dialog{border:1px solid var(--line);border-radius:18px;padding:10px;max-width:92vw;text-align:center;background:var(--bg);color:var(--fg)}
 dialog::backdrop{background:#000a}
 dialog a{color:var(--accent)}
-dialog img{max-width:80vw;max-height:74vh;display:block;margin:0 auto 10px}
+dialog img{width:min(80vw,42vh);aspect-ratio:63/88;object-fit:contain;display:block;margin:0 auto 10px}
+dialog p{margin:6px 0}
+dialog .row{gap:8px;margin:8px 0;font-size:16px}
+dialog .row button{height:42px;font-size:16px}
+dialog .row [data-do=wish]::after{content:" Wishlist"}
+dialog .row [data-do=track]::after{content:" Track"}
 /* dark mode: holo foil */
 [data-theme=dark] h1{background:linear-gradient(90deg,#7ef9ff,#c4a1ff,#ff9ad5,#ffe68a);-webkit-background-clip:text;background-clip:text;color:transparent}
 [data-theme=dark] .worth b{color:#7ef9ff;text-shadow:0 0 14px #7ef9ff66}
@@ -82,7 +87,11 @@ dialog img{max-width:80vw;max-height:74vh;display:block;margin:0 auto 10px}
 [data-theme=dark] .card:not(.miss) .art{box-shadow:0 0 9px #7ef9ff66}
 [data-theme=dark] .row button:not(:only-child){border-color:#6a5fb0;border-radius:8px}
 [data-theme=dark] .row button.on{color:#0d0a22}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* owned cards: flowing glowing border */
+@property --spin{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes flow{to{--spin:360deg}}
+.card:not(.miss),[data-theme=dark] .card:not(.miss){border-width:2px;background:linear-gradient(var(--bg),var(--bg)) padding-box,conic-gradient(from var(--spin),#7ef9ff,#c4a1ff,#ff9ad5,#ffe68a,#7ef9ff) border-box;box-shadow:0 0 9px #c4a1ffaa;animation:flow 4s linear infinite}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <header>
   <div class="top"><h1>Poké TCG Tracker</h1><button id="mode" data-do="mode" role="switch" aria-checked="false" aria-label="Dark mode"><i></i>Dark</button></div>
@@ -92,7 +101,7 @@ dialog img{max-width:80vw;max-height:74vh;display:block;margin:0 auto 10px}
 <main></main>
 <footer><button data-do="export">Save backup</button><button data-do="import">Load backup</button><input type="file" id="file" hidden></footer>
 <nav class="tabs" aria-label="Pages"><a href="#sets">Sets</a><a href="#all">Cards</a><a href="#wish">Wishlist</a><a href="#track">Tracked</a></nav>
-<dialog><div></div><form method="dialog"><button>Close</button></form></dialog>
+<dialog closedby="any"><div></div><form method="dialog"><button>Close</button></form></dialog>
 <script>
 const DATA = /*DATA*/null;
 const KEY = "jp-art-arcade-v1";
@@ -105,8 +114,24 @@ const inOrder = new Intl.Collator(undefined, {numeric: true}).compare;
 const cards = DATA.sets.flatMap(s => s.cards.sort((a, b) => inOrder(a.no, b.no)).map(c => Object.assign(c, {set: s})));
 const byId = new Map(cards.map(c => [c.id, c]));
 
-const clean = o => ({own: {...(o && o.own)}, wish: {...(o && o.wish)}, track: {...(o && o.track)}});
-const load = () => { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return clean(); } };
+const isObj = o => String(o) === "[object Object]";
+const clean = o => Object.fromEntries(["own", "wish", "track"].map(k => [k, isObj(o?.[k]) ? {...o[k]} : {}]));
+const keep = (name, text) => { try { localStorage.setItem(KEY + name, text); return true; } catch { return false; } };
+function load() {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(KEY);
+    const o = JSON.parse(raw);
+    if (raw !== null && !isObj(o?.own)) throw 0;
+    return clean(o);
+  } catch {
+    if (raw !== null) {  // the next save would overwrite the damaged marks, so set them aside
+      const kept = keep("-damaged", raw);
+      setTimeout(() => alert(`Your saved marks are damaged and cannot be read. ${kept ? "A copy is kept in this browser. " : ""}Use Load backup to restore them.`));
+    }
+    return clean();
+  }
+}
 let me = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { alert("This browser will not save. Use Save backup."); } };
 const qty = c => Math.max(0, parseInt(me.own[c.id]) || 0);
@@ -135,15 +160,15 @@ function burst(x, y, n, reach) {
     s.setAttribute("aria-hidden", "true");
     s.textContent = i % 2 ? "★" : "✦";
     Object.assign(s.style, {left: x + "px", top: y + "px", color: ["#ffd23f", "#e3350d", "#3cc8e0", "#ff9ad5"][i % 4]});
-    document.body.append(s);
+    ($("dialog[open]") || document.body).append(s);  // an open dialog covers the body
     s.animate([{transform: "translate(0,0) scale(.4)", opacity: 1}, {transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) rotate(300deg) scale(1.2)`, opacity: 0}],
       {duration: 800, easing: "cubic-bezier(.1,.7,.4,1)"}).onfinish = () => s.remove();
   }
 }
 
-function collected(el) {
-  const art = el.querySelector(".art"), r = art.getBoundingClientRect();
-  pop(el);
+function collected(art) {
+  const r = art.getBoundingClientRect();
+  pop(art);
   animate(art, [{filter: "grayscale(1)"}, {filter: "grayscale(0) brightness(1.8)", offset: .5}, {filter: "none"}], 700);
   burst(r.left + r.width / 2, r.top + r.height / 2, 14, 90);
 }
@@ -154,7 +179,7 @@ function cheer(set) {
   t.className = "toast";
   t.setAttribute("role", "status");
   t.textContent = `✓ Set complete: ${set.name}`;
-  document.body.append(t);
+  ($("dialog[open]") || document.body).append(t);
   setTimeout(() => t.remove(), 3500);
   burst(innerWidth / 2, innerHeight / 2, 60, 260);
 }
@@ -175,7 +200,7 @@ function countTo(to) {
 function stats() {
   const have = cards.filter(qty), done = DATA.sets.filter(complete).length;
   countTo(value(have));
-  $("#stats").textContent = `${have.length} of ${cards.length} cards collected, ${done} of ${DATA.sets.length} sets complete. Prices from ${DATA.built}.`;
+  $("#stats").textContent = `${have.length} of ${cards.length} cards collected, ${done} of ${DATA.sets.length} sets complete. Prices from ${DATA.built}.${Date.now() - Date.parse(DATA.built) > 3 * 864e5 ? " These prices are out of date." : ""}`;
   const set = view()?.set;
   if (set && $("#mine")) $("#mine").textContent = `${complete(set) ? "✓ Complete. " : ""}You own ${set.cards.filter(qty).length} of ${set.cards.length}, worth ${aud(value(set.cards))}.`;
 }
@@ -189,6 +214,12 @@ document.addEventListener("error", e => {
   else t.remove();
 }, true);
 
+function buttons(c) {
+  const n = qty(c);
+  return `<div class="row">${n ? `<button data-do="less" aria-label="One less copy">−</button><b>×${n}</b><button data-do="more" aria-label="One more copy">+</button>` : `<button data-do="more">Got it</button>`}</div>
+    <div class="row"><button data-do="wish" class="${me.wish[c.id] ? "on" : ""}" aria-pressed="${!!me.wish[c.id]}" aria-label="Wishlist">♥</button><button data-do="track" class="${c.id in me.track ? "on" : ""}" aria-pressed="${c.id in me.track}" aria-label="Track">★</button></div>`;
+}
+
 function tile(c) {
   const n = qty(c), t = me.track[c.id];
   const diff = c.id in me.track && t != null && c.p != null ? c.p - t : 0;
@@ -196,8 +227,7 @@ function tile(c) {
     <div class="art" data-do="zoom"><span>${esc(c.n)}</span>${img(c.img, c.n)}<i class="tag ${c.r}">${c.r}</i>${diff ? `<i class="diff" title="Change since tracked">${diff > 0 ? "▲" : "▼"} ${aud(Math.abs(diff))}</i>` : ""}</div>
     <h3>${esc(c.n.replace(/ - \w+\/[\w-]+$/, ""))}</h3><small>${esc(view()?.set ? c.no : `${c.set.code || c.set.name} ${c.no}`)}</small>
     <b class="price">${aud(c.p)}${c.ask ? "*" : ""}</b>
-    <div class="row">${n ? `<button data-do="less" aria-label="One less copy">−</button><b>×${n}</b><button data-do="more" aria-label="One more copy">+</button>` : `<button data-do="more">Got it</button>`}</div>
-    <div class="row"><button data-do="wish" class="${me.wish[c.id] ? "on" : ""}" aria-pressed="${!!me.wish[c.id]}" aria-label="Wishlist">♥</button><button data-do="track" class="${c.id in me.track ? "on" : ""}" aria-pressed="${c.id in me.track}" aria-label="Track">★</button></div>
+    ${buttons(c)}
   </article>`;
 }
 
@@ -221,9 +251,13 @@ function shown(list) {
 
 const opts = (key, list) => `<select data-f="${key}" aria-label="${key}">${list.map(([v, l]) => `<option value="${v}" ${filters[key] === v ? "selected" : ""}>${l}</option>`).join("")}</select>`;
 
+function count(list) {
+  $("#count").textContent = `${list.length} cards, ${aud(total(list, c => c.p || 0))} for one of each`;
+}
+
 function grid() {
   const list = shown(view().list);
-  $("#count").textContent = `${list.length} cards, ${aud(total(list, c => c.p || 0))} for one of each`;
+  count(list);
   $("#grid").innerHTML = list.map(tile).join("") || "<p>No cards here. Change the filters, or add cards with ♥ or ★.</p>";
 }
 
@@ -293,10 +327,12 @@ document.addEventListener("click", e => {
   if (act === "list") return download("wishlist.txt", wishText());
   if (act === "copy") return new Promise(ok => ok(navigator.clipboard.writeText(wishText()))).then(() => el.textContent = "Copied", () => download("wishlist.txt", wishText()));
   if (act === "zoom") {
-    $("dialog div").innerHTML = `${img(c.img.replace("_200w.", "_in_1000x1000."), c.n)}<p>${esc(c.n)}${https(c.url) ? ` <a href="${https(c.url)}" target="_blank" rel="noopener">See on TCGplayer</a>` : ""}</p>`;
+    $("dialog div").dataset.id = c.id;
+    $("dialog div").innerHTML = `${img(c.img.replace("_200w.", "_in_1000x1000."), c.n)}<p>${esc(c.n)}${https(c.url) ? ` <a href="${https(c.url)}" target="_blank" rel="noopener">See on TCGplayer</a>` : ""}<br><b>${aud(c.p)}${c.ask ? "*" : ""}</b></p><div class="buttons">${buttons(c)}</div>`;
     const i = $("dialog img"); if (i) i.dataset.altSrc = c.img;
     $("dialog").showModal();
-    return animate($("dialog"), [{opacity: 0, transform: "scale(.7)"}, {opacity: 1, transform: "none"}], {duration: 260, easing: "cubic-bezier(.2,.9,.3,1.3)"});
+    const a = el.getBoundingClientRect(), b = $("dialog").getBoundingClientRect();  // grow out of the tapped card
+    return animate($("dialog"), [{opacity: 0, transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px,${a.y + a.height / 2 - b.y - b.height / 2}px) scale(${a.width / b.width}) rotateY(-90deg)`}, {opacity: 1, transform: "none"}], {duration: 420, easing: "cubic-bezier(.2,.9,.3,1.1)"});
   }
   if (act === "wishall") { shown(view().list).filter(x => !qty(x)).forEach(x => me.wish[x.id] = 1); save(); return render(); }
   const isNew = act === "more" && !qty(c);
@@ -305,12 +341,25 @@ document.addEventListener("click", e => {
   if (act === "wish") me.wish[c.id] ? delete me.wish[c.id] : me.wish[c.id] = 1;
   if (act === "track") c.id in me.track ? delete me.track[c.id] : me.track[c.id] = c.p;
   save(); stats();
-  const old = el.closest("[data-id]");
-  old.insertAdjacentHTML("afterend", tile(c));  // redraw one card, keep scroll position
-  const fresh = old.nextElementSibling;
-  old.remove();
-  if (isNew) collected(fresh);
-  else pop(fresh.querySelector(`[data-do="${act}"]`) || fresh);
+  const panel = $("dialog[open] .buttons"), old = document.querySelector(`.card[data-id="${c.id}"]`), listed = view().list.includes(c);
+  if (panel) panel.innerHTML = buttons(c);
+  if (old) old.insertAdjacentHTML("afterend", tile(c));  // redraw one card, keep scroll position
+  else if (listed) grid();  // put back from the large view
+  const fresh = old?.nextElementSibling;
+  old?.remove();
+  const button = (panel || fresh).querySelector(`[data-do="${act}"]`);
+  button?.focus({preventScroll: true});
+  if (isNew) collected(panel ? $("dialog img") || panel : fresh.querySelector(".art"));
+  else pop(button || panel || fresh);
+  if (fresh && !listed) {  // no longer on this page: fade out
+    const gone = () => {
+      if (!fresh.isConnected) return;
+      fresh.remove();
+      $(".card") ? count(shown(view().list)) : grid();
+    };
+    const fade = animate(fresh, [{opacity: 1}, {opacity: 0, transform: "scale(.7)"}], {duration: 350, delay: isNew ? 700 : 0});
+    fade ? fade.onfinish = gone : gone();
+  }
   if (isNew && complete(c.set)) cheer(c.set);
 });
 
@@ -322,14 +371,25 @@ document.addEventListener("input", e => {
 $("#file").addEventListener("change", async e => {
   try {
     const o = JSON.parse(await e.target.files[0].text());
-    if (String(o.own) !== "[object Object]") throw 0;
-    me = clean(o); save(); render();
+    if (!isObj(o.own)) throw 0;
+    const next = clean(o), has = m => `${Object.keys(m.own).length} owned, ${Object.keys(m.wish).length} wishlist, ${Object.keys(m.track).length} tracked`;
+    if (has(me) === has(clean()) || confirm(`Replace your marks (${has(me)}) with this backup (${has(next)})?`)) {
+      keep("-before-load", JSON.stringify(me));
+      me = next; save(); render();
+    }
   } catch { alert("That file is not a backup from this page."); }
   e.target.value = "";
 });
 
 addEventListener("storage", () => { me = load(); render(); });  // changed in another tab
-addEventListener("hashchange", () => { filters.q = ""; render(); scrollTo(0, 0); enter(); });
+addEventListener("hashchange", () => {
+  Object.assign(filters, {q: "", rarity: "", show: "", max: ""});  // the sort order stays
+  $("dialog").close();
+  render();
+  scrollTo(0, 0);
+  enter();
+  pop($(".tabs .sel"));
+});
 setMode(document.documentElement.dataset.theme === "dark");
 render();
 enter();

@@ -8,6 +8,8 @@ BASE = os.environ.get("TCG_BASE", "https://tcgcsv.com/tcgplayer/85")  # 85 = Pok
 FX = os.environ.get("FX_URL", "https://api.frankfurter.dev/v1/latest?base=USD&symbols=AUD")
 RARITY = {"art rare": "AR", "illustration rare": "AR", "ar": "AR",
           "special art rare": "SAR", "special illustration rare": "SAR", "sar": "SAR"}
+RARITY_FIX = {567749: "SAR"}  # Iono 350/190 (SV4a): the source has no rarity for it
+MIN_SETS, MIN_CARDS = 38, 850  # counts on 2026-12-25; they only grow, so fewer means missing data
 
 
 def get(url):
@@ -15,7 +17,10 @@ def get(url):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "jp-art-tracker/1.0"})
             with urllib.request.urlopen(req, timeout=30) as r:
-                return json.load(r)
+                data = json.load(r)
+            if data.get("success") is False:
+                raise ValueError(data.get("errors"))
+            return data
         except Exception as e:
             if attempt == 2:
                 raise RuntimeError(f"Could not load {url}: {e}")
@@ -38,6 +43,16 @@ def price(rows, rate):
             if r.get(field):
                 return round(r[field] * rate, 2), field == "midPrice"
     return None, False
+
+
+def check(cards, sets, rate):
+    """Stop before publishing when the source data looks incomplete."""
+    if not 0.5 < rate < 5:
+        sys.exit(f"Exchange rate looks wrong: {rate}")
+    if len(sets) < MIN_SETS or len(cards) < MIN_CARDS:
+        sys.exit(f"Data is incomplete: {len(sets)} sets, {len(cards)} cards")
+    if sum(c["p"] is None for c in cards) > len(cards) / 5:
+        sys.exit("Data is incomplete: too many cards have no price")
 
 
 def report(sets, cards, seen, failed, rate):
@@ -83,9 +98,9 @@ def main():
                 ext = {e["name"]: e["value"] or "" for e in p.get("extendedData") or []}
                 if "Rarity" in ext:
                     seen.add(ext["Rarity"])
-                rarity = RARITY.get(ext.get("Rarity", "").strip().lower())
-                if rarity:
-                    cards.append({"id": p["productId"], "n": p["name"], "no": ext.get("Number", ""),
+                rarity = RARITY_FIX.get(p["productId"]) or RARITY.get(ext.get("Rarity", "").strip().lower())
+                if rarity and "(jumbo)" not in p["name"].lower():
+                    cards.append({"id": int(p["productId"]), "n": p["name"], "no": ext.get("Number", ""),
                                   "r": rarity, "img": p.get("imageUrl") or "", "url": p.get("url") or ""})
             if cards:
                 rows = {}
@@ -93,7 +108,7 @@ def main():
                     rows.setdefault(r["productId"], []).append(r)
                 for c in cards:
                     c["p"], c["ask"] = price(rows.get(c["id"], []), rate)
-                sets.append({"id": g["groupId"], "name": g["name"], "code": g.get("abbreviation") or "",
+                sets.append({"id": int(g["groupId"]), "name": g["name"], "code": g.get("abbreviation") or "",
                              "date": (g.get("publishedOn") or "")[:10], "pack": pack_art(products), "cards": cards})
         except Exception as e:
             failed.append(g["name"])
@@ -103,6 +118,8 @@ def main():
     if not sets:
         sys.exit(f"No Art Rare cards found. Rarity names seen: {sorted(seen)}")
 
+    cards = [c for s in sets for c in s["cards"]]
+    check(cards, sets, rate)
     sets.sort(key=lambda s: s["date"], reverse=True)
     data = {"built": datetime.date.today().isoformat(), "rate": rate, "sets": sets}
     blob = json.dumps(data, separators=(",", ":")).replace("<", "\\u003c")
@@ -110,7 +127,6 @@ def main():
     out = HERE / "pokemon-tracker.html"
     out.write_text(html, encoding="utf-8")
 
-    cards = [c for s in sets for c in s["cards"]]
     print(f"Done: {out}")
     print(f"{len(sets)} sets, {sum(c['r'] == 'AR' for c in cards)} AR, {sum(c['r'] == 'SAR' for c in cards)} SAR, "
           f"{sum(c['p'] is None for c in cards)} with no price, rate {rate}")
