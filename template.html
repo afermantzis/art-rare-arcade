@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Art Rare Arcade</title>
+<title>Poké TCG Tracker</title>
 <meta name="theme-color" content="#2b36d9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -13,7 +13,8 @@
 :root{--blue:#2b36d9;--ink:#141348;--sun:#ffd23f;--coral:#ff5470;--mint:#2ee6a8;--paper:#fff}
 *{box-sizing:border-box}
 body{margin:0;background:var(--blue) radial-gradient(#ffffff24 2px,transparent 2px) 0 0/22px 22px;color:var(--paper);font:600 15px/1.4 Nunito,system-ui,sans-serif}
-header,main{max-width:1200px;margin:auto;padding:16px}
+header,main{max-width:720px;margin:auto;padding:16px}
+main{padding:8px}
 h1,h2{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;margin:0}
 h1{font-size:clamp(34px,7vw,60px);color:var(--sun);text-shadow:0 5px 0 var(--ink)}
 h2{font-size:28px;margin-bottom:10px}
@@ -23,29 +24,33 @@ button,.btn{cursor:pointer}
 button:active,.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 :focus-visible{outline:3px solid var(--mint);outline-offset:2px}
 .on{background:var(--sun)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:18px}
-.pack,.card{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink);padding:8px}
-.pack{display:block;text-decoration:none;text-align:center;transition:transform .15s}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px}
+.pack,.card{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:10px;box-shadow:0 4px 0 var(--ink);padding:3px;border-width:2px}
+.pack{display:flex;flex-direction:column;text-decoration:none;text-align:center;transition:transform .15s}
 .pack:hover,.pack:focus-visible{transform:translateY(-6px) rotate(-2deg)}
-.pack img,.noart{width:100%;height:220px;object-fit:contain;display:block}
-.noart{display:grid;place-items:center;background:var(--coral);color:#fff;border-radius:8px;font:22px "Lilita One",system-ui;padding:8px;text-align:center;overflow:hidden;overflow-wrap:anywhere}
-.meter{height:12px;border:2px solid var(--ink);border-radius:9px;overflow:hidden;margin:6px 0}
+.pack img,.noart{width:100%;aspect-ratio:3/5;object-fit:contain;display:block;flex:none}  /* every pack box is the same size */
+.pack b,.card h3{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:10.5px;line-height:1.2;height:2.4em;margin:4px 0 2px;overflow-wrap:anywhere}  /* fixed height keeps the bars level */
+.pack small,.card small{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.noart{display:grid;place-items:center;background:var(--coral);color:#fff;border-radius:8px;font:12px "Lilita One",system-ui;padding:4px;text-align:center;overflow:hidden;overflow-wrap:anywhere}
+.meter{height:9px;flex:none;border:2px solid var(--ink);border-radius:9px;overflow:hidden;margin:4px 0}
 .meter i{display:block;height:100%;background:var(--mint)}
 .art{position:relative;aspect-ratio:63/88;background:#d9d9ea;border-radius:8px;overflow:hidden;cursor:zoom-in}
 .art img{width:100%;height:100%;object-fit:contain;position:relative}
 .art span{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:8px}
-.card{content-visibility:auto;contain-intrinsic-size:auto 360px;overflow-wrap:anywhere}  /* skip layout of off-screen cards */
+.card{content-visibility:auto;contain-intrinsic-size:auto 220px;overflow-wrap:anywhere}  /* skip layout of off-screen cards */
 .miss .art{filter:grayscale(1);opacity:.5}
-.card h3{font-size:13px;margin:6px 0 2px;line-height:1.25}
-.tag{display:inline-block;padding:0 7px;border-radius:6px;background:var(--mint);font-weight:800;font-size:12px}
+.tag{position:absolute;top:3px;left:3px;padding:0 4px;border-radius:5px;border:1px solid var(--ink);background:var(--mint);color:var(--ink);font-weight:800;font-size:9px;pointer-events:none;font-style:normal}
+.diff{position:absolute;bottom:3px;left:3px;right:3px;background:#fff;color:var(--ink);border-radius:4px;text-align:center;font:800 9px/14px Nunito,system-ui;pointer-events:none}
+.price{display:block;font-size:11px;white-space:nowrap;text-align:center}
 .SAR{background:var(--sun)}
-.row{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:6px}
-.row button{padding:3px 5px;font-size:12px;white-space:nowrap;box-shadow:0 3px 0 var(--ink)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:2px;margin-top:5px;font-size:11px}
+.row button{flex:1;min-width:0;height:28px;padding:0;font-size:12px;white-space:nowrap;border-width:2px;border-radius:7px;box-shadow:0 2px 0 var(--ink)}
+.row b{flex:1;text-align:center}
 small{font-weight:600}
 .worth{display:inline-block;margin:12px 0 6px;padding:6px 16px;background:var(--sun);color:var(--ink);border:3px solid var(--ink);border-radius:14px;box-shadow:0 6px 0 var(--ink)}
 .worth b{display:block;font:400 clamp(30px,9vw,44px)/1.1 "Lilita One",Nunito,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .pack{position:relative}
-.done{position:absolute;top:-10px;right:-10px;width:38px;height:38px;border-radius:50%;background:var(--mint);border:3px solid var(--ink);font:800 22px/32px Nunito,system-ui;z-index:1}
+.done{position:absolute;top:-7px;right:-5px;width:24px;height:24px;border-radius:50%;background:var(--mint);border:2px solid var(--ink);font:800 14px/20px Nunito,system-ui;z-index:1}
 .pack.complete{background:var(--sun)}
 .spark,.toast{position:fixed;pointer-events:none;z-index:9}
 .spark{font-size:22px;-webkit-text-stroke:1px var(--ink)}
@@ -55,7 +60,7 @@ dialog img{max-width:80vw;max-height:74vh;display:block;margin:0 auto 10px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <header>
-  <h1>Art Rare Arcade</h1>
+  <h1>Poké TCG Tracker</h1>
   <div class="worth">My collection value<b id="worth">A$0.00</b></div>
   <div id="stats"></div>
   <nav>
@@ -167,12 +172,11 @@ function tile(c) {
   const n = qty(c), t = me.track[c.id];
   const diff = c.id in me.track && t != null && c.p != null ? c.p - t : 0;
   return `<article class="card ${n ? "" : "miss"}" data-id="${c.id}">
-    <div class="art" data-do="zoom"><span>${esc(c.n)}</span>${img(c.img, c.n)}</div>
-    <h3>${esc(c.n)}</h3><small>${esc(c.set.name)} ${esc(c.no)}</small>
-    <div class="row"><span class="tag ${c.r}">${c.r}</span><b>${aud(c.p)}${c.ask ? "*" : ""}</b></div>
-    ${diff ? `<small>${diff > 0 ? "Up" : "Down"} ${aud(Math.abs(diff))} since tracked</small>` : ""}
+    <div class="art" data-do="zoom"><span>${esc(c.n)}</span>${img(c.img, c.n)}<i class="tag ${c.r}">${c.r}</i>${diff ? `<i class="diff" title="Change since tracked">${diff > 0 ? "▲" : "▼"} ${aud(Math.abs(diff))}</i>` : ""}</div>
+    <h3>${esc(c.n.replace(/ - \w+\/[\w-]+$/, ""))}</h3><small>${esc(view()?.set ? c.no : `${c.set.code || c.set.name} ${c.no}`)}</small>
+    <b class="price">${aud(c.p)}${c.ask ? "*" : ""}</b>
     <div class="row">${n ? `<button data-do="less" aria-label="One less copy">−</button><b>×${n}</b><button data-do="more" aria-label="One more copy">+</button>` : `<button data-do="more">Got it</button>`}</div>
-    <div class="row"><button data-do="wish" class="${me.wish[c.id] ? "on" : ""}" aria-pressed="${!!me.wish[c.id]}">♥ Wish</button><button data-do="track" class="${c.id in me.track ? "on" : ""}" aria-pressed="${c.id in me.track}">★ Track</button></div>
+    <div class="row"><button data-do="wish" class="${me.wish[c.id] ? "on" : ""}" aria-pressed="${!!me.wish[c.id]}" aria-label="Wishlist">♥</button><button data-do="track" class="${c.id in me.track ? "on" : ""}" aria-pressed="${c.id in me.track}" aria-label="Track">★</button></div>
   </article>`;
 }
 
@@ -199,7 +203,7 @@ const opts = (key, list) => `<select data-f="${key}" aria-label="${key}">${list.
 function grid() {
   const list = shown(view().list);
   $("#count").textContent = `${list.length} cards, ${aud(total(list, c => c.p || 0))} for one of each`;
-  $("#grid").innerHTML = list.map(tile).join("") || "<p>No cards here. Change the filters, or add cards with ♥ Wish or ★ Track.</p>";
+  $("#grid").innerHTML = list.map(tile).join("") || "<p>No cards here. Change the filters, or add cards with ♥ or ★.</p>";
 }
 
 function render() {

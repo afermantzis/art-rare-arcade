@@ -1,4 +1,4 @@
-# Art Rare Arcade
+# Poké TCG Tracker
 
 A tracker for Japanese Art Rare and Special Art Rare cards. Ticks stay in each viewer's own browser.
 
